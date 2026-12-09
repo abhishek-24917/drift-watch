@@ -194,6 +194,20 @@ async def upload_batch(
             )
         )
     db.commit()
+    # Phase 6: auto-evaluate recommendation for this run (failure must not fail the upload).
+    try:
+        from app.db.models import Project
+        from app.services.recommend.engine import evaluate_and_persist
+
+        project_row = db.get(Project, project_id)
+        if project_row is not None:
+            evaluate_and_persist(db, project_row, run)
+    except Exception:
+        import logging
+
+        logging.getLogger(__name__).exception(
+            "recommendation evaluation failed for drift run %s", run.id
+        )
     return BatchUploadOut(
         batch_id=batch.id,
         drift_run_id=run.id,

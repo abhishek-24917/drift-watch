@@ -154,6 +154,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     from app.api.model_versions import router as model_versions_router
     from app.api.performance import router as performance_router
     from app.api.projects import router as projects_router
+    from app.api.recommendations import router as recommendations_router
     from app.api.stream import router as stream_router
 
     api_v1 = APIRouter(prefix="/api/v1")
@@ -166,6 +167,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         performance_router,
         stream_router,
         challengers_router,
+        recommendations_router,
     ):
         api_v1.include_router(_router)
     app.include_router(health_router)

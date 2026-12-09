@@ -16,12 +16,12 @@ from sqlalchemy.orm import Session
 from app.api.helpers import get_project_or_404
 from app.config import Settings
 from app.db.models import Batch, PerformanceSnapshot, Prediction
-from app.db.repositories import latest_reference
 from app.deps import get_app_settings, get_db, require_api_key
 from app.schemas.performance import ComparisonOut, LabelSubmissionOut, PerformanceSnapshotOut
-from app.services.ingestion import IngestionError, features_of_role, read_parquet, read_upload
+from app.services.ingestion import IngestionError, read_upload
 from app.services.performance.comparison import PerformanceConfig, WindowData, compare_windows
 from app.services.performance.metrics import compute_metrics
+from app.services.performance.windows import window_from_predictions, window_from_reference
 
 router = APIRouter(prefix="/projects/{project_id}/performance", tags=["performance"])
 
@@ -32,76 +32,11 @@ def _predictions_for_batch(db: Session, batch_id: int) -> list[Prediction]:
     return db.query(Prediction).filter_by(batch_id=batch_id).order_by(Prediction.id).all()
 
 
-def _window_from_predictions(rows: list[Prediction], task_type: str, label: str) -> WindowData:
-    labeled = [r for r in rows if r.label_float is not None or r.label_label is not None]
-    y_true: list[Any] = []
-    y_pred: list[Any] = []
-    y_proba: list[Any] = []
-    has_proba = all(r.prediction_proba is not None for r in labeled) and bool(labeled)
-    for r in labeled:
-        if task_type == "regression":
-            y_true.append(
-                float(r.label_float) if r.label_float is not None else float(str(r.label_label))
-            )
-            y_pred.append(float(r.prediction_float) if r.prediction_float is not None else np.nan)
-        else:
-            y_true.append(r.label_label if r.label_label is not None else str(r.label_float))
-            if r.prediction_label is not None:
-                y_pred.append(r.prediction_label)
-            elif r.prediction_float is not None and float(r.prediction_float).is_integer():
-                y_pred.append(str(int(r.prediction_float)))
-            else:
-                y_pred.append(r.prediction_float)
-        if has_proba:
-            y_proba.append(float(r.prediction_proba))  # type: ignore[arg-type]
-    return WindowData(
-        y_true=np.array(y_true, dtype=object),
-        y_pred=np.array(y_pred, dtype=object),
-        y_proba=np.array(y_proba, dtype=float) if has_proba else None,
-        label=label,
-    )
-
-
-def _window_from_reference(db: Session, project_id: int) -> tuple[WindowData, float]:
-    reference_row = latest_reference(db, project_id)
-    if reference_row is None:
-        return WindowData(
-            np.array([], dtype=object), np.array([], dtype=object), label="reference (none)"
-        ), 0.0
-    from app.db.models import ModelVersion
-
-    model = (
-        db.get(ModelVersion, reference_row.model_version_id)
-        if reference_row.model_version_id
-        else None
-    )
-    schema: dict[str, str] = (model.feature_schema if model else None) or {}
-    targets = features_of_role(schema, "target")
-    preds = [c for c in features_of_role(schema, "prediction") if "proba" not in c.lower()]
-    probas = [c for c in features_of_role(schema, "prediction") if "proba" in c.lower()]
-    if not targets or not preds:
-        return WindowData(
-            np.array([], dtype=object),
-            np.array([], dtype=object),
-            label="reference (no target/prediction)",
-        ), 0.0
-    frame = read_parquet(reference_row.storage_path)
-    t_col, p_col = targets[0], preds[0]
-    sub = frame[[t_col, p_col]].dropna()
-    coverage = float(len(sub) / len(frame)) if len(frame) else 0.0
-    return WindowData(
-        y_true=sub[t_col].to_numpy(dtype=object),
-        y_pred=sub[p_col].to_numpy(dtype=object),
-        y_proba=frame.loc[sub.index, probas[0]].to_numpy(dtype=float) if probas else None,
-        label="reference dataset",
-    ), coverage
-
-
 def _refresh_snapshot(
     db: Session, project_id: int, batch: Batch, task_type: str
 ) -> PerformanceSnapshot:
     rows = _predictions_for_batch(db, batch.id)
-    window = _window_from_predictions(rows, task_type, label=f"batch {batch.id}")
+    window = window_from_predictions(rows, task_type, label=f"batch {batch.id}")
     labeled = len(window.y_true)
     coverage = float(labeled / len(rows)) if rows else 0.0
     metrics = (
@@ -239,17 +174,17 @@ def performance_comparison(
 
     if baseline_batch_id is not None:
         brows = _predictions_for_batch(db, baseline_batch_id)
-        baseline = _window_from_predictions(brows, task_type, label=f"batch {baseline_batch_id}")
+        baseline = window_from_predictions(brows, task_type, label=f"batch {baseline_batch_id}")
         baseline_info: dict[str, Any] = {
             "label_coverage": float(len(baseline.y_true) / len(brows)) if brows else 0.0
         }
     else:
-        baseline, ref_coverage = _window_from_reference(db, project_id)
+        baseline, ref_coverage = window_from_reference(db, project_id)
         baseline_info = {"label_coverage": ref_coverage}
 
     if current_batch_id is not None:
         crows = _predictions_for_batch(db, current_batch_id)
-        current = _window_from_predictions(crows, task_type, label=f"batch {current_batch_id}")
+        current = window_from_predictions(crows, task_type, label=f"batch {current_batch_id}")
         current_info: dict[str, Any] = {
             "label_coverage": float(len(current.y_true) / len(crows)) if crows else 0.0
         }
@@ -263,7 +198,7 @@ def performance_comparison(
             rows = _predictions_for_batch(db, cand.id)
             if any(r.label_float is not None or r.label_label is not None for r in rows):
                 labeled_batch = cand
-                current = _window_from_predictions(rows, task_type, label=f"batch {cand.id}")
+                current = window_from_predictions(rows, task_type, label=f"batch {cand.id}")
                 current_info = {
                     "label_coverage": float(len(current.y_true) / len(rows)) if rows else 0.0
                 }
