@@ -14,6 +14,19 @@ def get_app_settings(request: Request) -> Settings:
     return settings
 
 
+def require_api_key(request: Request) -> None:
+    """Write-endpoint gate: enforced only when DRIFTWATCH_API_KEY is configured.
+
+    Local dev without a configured key stays open (documented); any deployment
+    that sets a key gets header enforcement on all mutating routes.
+    """
+    from fastapi import HTTPException
+
+    settings = get_app_settings(request)
+    if settings.api_key and request.headers.get("X-API-Key") != settings.api_key:
+        raise HTTPException(status_code=403, detail="Missing or invalid X-API-Key header.")
+
+
 def get_db(request: Request) -> Generator[Session, None, None]:
     factory: sessionmaker[Session] = request.app.state.session_factory
     session = factory()

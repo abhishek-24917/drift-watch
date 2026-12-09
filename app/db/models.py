@@ -1,14 +1,35 @@
 """SQLAlchemy 2.0 declarative models.
 
-Phase 0 ships only ``projects`` (the Alembic baseline). Remaining tables from
-CLAUDE.md §5 are added incrementally in Phase 2+ so migrations stay reviewable
-and always reflect code that exists.
+Phase 0: ``projects``. Phase 2 adds model versions, reference datasets,
+batches, predictions, drift runs and per-feature results (CLAUDE.md §5).
+Later-phase tables (stream_events, performance_snapshots, challengers,
+recommendations, reports, alerts) arrive with their phases (ADR-003).
+
+Large raw data lives as Parquet on the storage volume; Postgres holds
+metadata + JSONB stats/config only.
 """
 
 from datetime import datetime
+from typing import Any
 
-from sqlalchemy import CheckConstraint, DateTime, String, Text, func
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+JSONType = JSON().with_variant(JSONB, "postgresql")
 
 
 class Base(DeclarativeBase):
@@ -31,3 +52,143 @@ class Project(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+
+
+class ModelVersion(Base):
+    __tablename__ = "model_versions"
+    __table_args__ = (UniqueConstraint("project_id", "name", "version", name="uq_model_version"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    project_id: Mapped[int] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    version: Mapped[str] = mapped_column(String(64), nullable=False, default="1")
+    # Nullable for model-less mode (the default): data carries its own predictions.
+    artifact_path: Mapped[str | None] = mapped_column(String(1024), nullable=True)
+    framework: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    feature_schema: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)
+    feature_importance: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class ReferenceDataset(Base):
+    __tablename__ = "reference_datasets"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    project_id: Mapped[int] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    model_version_id: Mapped[int | None] = mapped_column(
+        ForeignKey("model_versions.id", ondelete="SET NULL"), nullable=True
+    )
+    storage_path: Mapped[str] = mapped_column(String(1024), nullable=False)
+    row_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    content_hash: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    stats_json: Mapped[dict[str, Any]] = mapped_column(JSONType, nullable=False, default=dict)
+    isolation_forest_path: Mapped[str | None] = mapped_column(String(1024), nullable=True)
+    anomaly_score_threshold: Mapped[float | None] = mapped_column(Float, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class Batch(Base):
+    __tablename__ = "batches"
+    __table_args__ = (Index("ix_batches_project_received", "project_id", "received_at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    project_id: Mapped[int] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    model_version_id: Mapped[int | None] = mapped_column(
+        ForeignKey("model_versions.id", ondelete="SET NULL"), nullable=True
+    )
+    received_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    period_start: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    period_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    row_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    source: Mapped[str] = mapped_column(String(32), nullable=False, default="upload")
+    storage_path: Mapped[str] = mapped_column(String(1024), nullable=False)
+    content_hash: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+
+
+class Prediction(Base):
+    __tablename__ = "predictions"
+    __table_args__ = (UniqueConstraint("batch_id", "row_key", name="uq_prediction_batch_row_key"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    batch_id: Mapped[int] = mapped_column(
+        ForeignKey("batches.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    row_key: Mapped[str] = mapped_column(String(255), nullable=False)
+    prediction_float: Mapped[float | None] = mapped_column(Float, nullable=True)
+    prediction_label: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    prediction_proba: Mapped[float | None] = mapped_column(Float, nullable=True)
+    label_float: Mapped[float | None] = mapped_column(Float, nullable=True)
+    label_label: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    label_received_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class DriftRun(Base):
+    __tablename__ = "drift_runs"
+    __table_args__ = (Index("ix_drift_runs_project_created", "project_id", "created_at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    batch_id: Mapped[int] = mapped_column(
+        ForeignKey("batches.id", ondelete="CASCADE"), nullable=False, unique=True
+    )
+    project_id: Mapped[int] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    reference_dataset_id: Mapped[int | None] = mapped_column(
+        ForeignKey("reference_datasets.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    config_snapshot: Mapped[dict[str, Any]] = mapped_column(JSONType, nullable=False, default=dict)
+    dataset_drift: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    drifted_feature_share: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    low_confidence: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    prediction_drift: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)
+    multivariate_anomaly_rate: Mapped[float | None] = mapped_column(Float, nullable=True)
+    multivariate_details: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)
+    quality_findings: Mapped[list[Any] | None] = mapped_column(JSONType, nullable=True)
+
+    feature_results: Mapped[list["FeatureDriftResult"]] = relationship(
+        back_populates="drift_run",
+        cascade="all, delete-orphan",
+        order_by="FeatureDriftResult.feature",
+    )
+
+
+class FeatureDriftResult(Base):
+    __tablename__ = "feature_drift_results"
+    __table_args__ = (Index("ix_feature_drift_run_feature", "drift_run_id", "feature"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    drift_run_id: Mapped[int] = mapped_column(
+        ForeignKey("drift_runs.id", ondelete="CASCADE"), nullable=False
+    )
+    feature: Mapped[str] = mapped_column(String(255), nullable=False)
+    role: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    test: Mapped[str] = mapped_column(String(32), nullable=False)
+    statistic: Mapped[float] = mapped_column(Float, nullable=False)
+    p_value: Mapped[float | None] = mapped_column(Float, nullable=True)
+    p_value_adjusted: Mapped[float | None] = mapped_column(Float, nullable=True)
+    psi: Mapped[float | None] = mapped_column(Float, nullable=True)
+    effect_size: Mapped[float | None] = mapped_column(Float, nullable=True)
+    drifted: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    severity: Mapped[str] = mapped_column(String(32), nullable=False, default="none")
+    importance_weight: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    unseen_category_rate: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+    drift_run: Mapped["DriftRun"] = relationship(back_populates="feature_results")

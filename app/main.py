@@ -147,7 +147,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         logger.exception("unhandled error", extra={"request_id": request_id})
         return _error_response(500, "internal_error", "Internal server error.", request_id)
 
-    api_v1 = APIRouter(prefix="/api/v1")  # domain routers are included here per phase
+    from app.api.batches import router as batches_router
+    from app.api.datasets import router as datasets_router
+    from app.api.drift_runs import router as drift_runs_router
+    from app.api.model_versions import router as model_versions_router
+    from app.api.projects import router as projects_router
+
+    api_v1 = APIRouter(prefix="/api/v1")
+    for _router in (
+        projects_router,
+        model_versions_router,
+        datasets_router,
+        batches_router,
+        drift_runs_router,
+    ):
+        api_v1.include_router(_router)
     app.include_router(health_router)
     app.include_router(api_v1)
 

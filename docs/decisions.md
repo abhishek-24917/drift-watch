@@ -46,3 +46,14 @@ One short entry per non-obvious choice. Newest last.
   Phase 2's IsolationForest). `river`/`lightgbm` stay in `[ml]` until Phases 4/5 verify them.
 - **Mypy:** pandas/scipy have no usable stubs in this env → `ignore_missing_imports` override
   for `pandas.*`/`scipy.*`; our code uses `NDArray[np.float64]` + casts at boundaries.
+
+## ADR-007 — Schema inference conventions + synchronous Phase 2 analysis
+- **Inference (when no explicit schema):** case-insensitive names — `prediction*`/`proba` →
+  prediction, `target|label|y_true|actual` → target, `row_key|id|prediction_id` → id,
+  datetime dtype → datetime, numeric → numerical, else categorical. Explicit client schema wins.
+- **Batch analysis is synchronous in Phase 2** (upload returns the completed drift run).
+  Background jobs + status polling are deferred; the response shape already carries the run id.
+- **Uploaded model artifacts (only when `ALLOW_MODEL_UPLOAD=true`) are stored, never loaded**
+  in Phase 2. Subprocess-isolated loading is Phase 10 hardening; model-less mode is the product path.
+- **Feature importance:** RandomForest impurity vs reference target when usable (method recorded);
+  otherwise equal weights (method recorded) — never silently fabricated.
