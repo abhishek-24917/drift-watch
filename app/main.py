@@ -163,6 +163,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return _error_response(500, "internal_error", "Internal server error.", request_id)
 
     from app.api.batches import router as batches_router
+    from app.api.benchmarks import router as benchmarks_router
     from app.api.challengers import router as challengers_router
     from app.api.datasets import router as datasets_router
     from app.api.drift_runs import router as drift_runs_router
@@ -185,6 +186,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         challengers_router,
         recommendations_router,
         reports_router,
+        benchmarks_router,
     ):
         api_v1.include_router(_router)
     app.include_router(health_router)

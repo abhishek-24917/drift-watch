@@ -13,6 +13,7 @@ dist/
 build/
 data/storage/*
 !data/storage/.gitkeep
+benchmarks/results/_tmp/
 node_modules/
 .DS_Store
 .idea/

@@ -109,6 +109,41 @@ Ordered, unit-tested rules over all four signals + quality + streaming events +
 challenger results → action / severity / confidence / evidence / "why not" notes.
 See `CLAUDE.md` §6 for the decision table.
 
+## Measured benchmark results (Phase 9, `make benchmark`)
+
+Harness: `benchmarks/run_benchmarks.py` — 8 scenarios × 5 seeds × 2,000 rows.
+Detectors: batch dual-gate (200-row windows vs 500-row reference), ADWIN on
+temperature, error-stream ADWIN, Isolation Forest anomaly rate (200-row windows).
+Full per-run data: `benchmarks/results/results.csv` / `summary.json`.
+
+| Detector | Detection rate (applicable scenarios) | Mean delay (rows) | Stationary false-alarm rate | Pre-injection false-alarm rate |
+|---|---|---|---|---|
+| Batch KS+PSI dual-gate | 83% (25/30) | 148 | 0% | 0% |
+| ADWIN (temperature) | 83% (25/30) | 96 (median 23) | 0% | 0% |
+| Error-stream ADWIN | 100% (5/5, concept scenario) | 23 | 0% | 0% |
+| Isolation Forest rate | 67% (20/30) | 180 | 20% (1/5) | 20% |
+
+Reading the results honestly:
+
+- **Sudden shifts** (covariate, unit change, outlier burst, covariate-without-
+  perf-loss): ADWIN detects in **23 rows** every seed; batch in 100 rows (window
+  granularity); Isolation Forest usually in 100 rows. Error ADWIN correctly
+  stays silent — including on `covariate_no_perf_loss`, proving drift ≠ degradation.
+- **Concept drift with no input drift**: only the error detector fires (23 rows,
+  5/5 seeds); input detectors correctly stay silent (0/5 each).
+- **Gradual drift** is slowest everywhere: ADWIN ~343–439 rows, batch 300–500,
+  Isolation Forest 500 (when detected).
+- **Missing spike is missed by every value-based detector** (0/5): KS/PSI/ADWIN
+  drop or skip NaNs, so a 30% missing-rate break is invisible to them. This is
+  exactly why §3 quality checks exist — `missing_rate_change` catches it at batch
+  level. Documented limitation, not hidden.
+- **Isolation Forest false-alarms** in 1/5 runs per scenario (incl. stationary):
+  with ~7 windows tested per run at p<0.01, occasional window-level flags are
+  expected; treat IF as a corroborating multivariate signal, never a sole trigger.
+- Batch feature identification was perfect where it fired (precision/recall 1.0
+  on temperature-only monitoring; Isolation Forest 0.93 — it occasionally flags
+  the temperature feature on the concept scenario where truth is empty).
+
 ## Verification
 
 - Known-answer tests: identical → PSI≈0, KS≡0; hand-computed PSI;
