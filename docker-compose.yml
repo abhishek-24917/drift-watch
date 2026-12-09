@@ -23,13 +23,14 @@ services:
     environment:
       DRIFTWATCH_DATABASE_URL: postgresql+psycopg://driftwatch:driftwatch@db:5432/driftwatch
       DRIFTWATCH_ALLOW_MODEL_UPLOAD: "false"
+      DRIFTWATCH_SEED_DEMO: "true"
       DRIFTWATCH_STORAGE_DIR: data/storage
     volumes:
       - storage:/app/data/storage
     ports:
       - "8000:8000"
-    # Run migrations then serve (Phase 0 baseline; revisit entrypoint in Phase 10 hardening).
-    command: sh -c "python -m alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    # Same boot sequence as the Dockerfile CMD (migrate → seed if enabled → serve).
+    command: sh -c "python -m alembic upgrade head && if [ \"$$DRIFTWATCH_SEED_DEMO\" = \"true\" ]; then python scripts/seed_demo.py --if-needed || true; fi && uvicorn app.main:app --host 0.0.0.0 --port 8000"
 
 volumes:
   pgdata:

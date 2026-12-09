@@ -44,8 +44,17 @@ def _matrix(frame: pd.DataFrame, features: list[str]) -> np.ndarray:
 def train_isolation_forest(
     reference: pd.DataFrame, features: list[str], storage_path: Path
 ) -> tuple[float, str]:
-    """Fit on reference numerics; persist; return (1st-pctile score threshold, path)."""
+    """Fit on reference numerics; persist; return (1st-pctile score threshold, path).
+
+    Training uses a deterministic ≤20k-row subsample on large references (the
+    threshold is the 1st percentile of *training-subsample* reference scores);
+    scoring always uses the full batch.
+    """
     matrix = _matrix(reference, features)
+    if matrix.shape[0] > 20_000:
+        rng = np.random.default_rng(RANDOM_STATE)
+        idx = np.sort(rng.choice(matrix.shape[0], size=20_000, replace=False))
+        matrix = matrix[idx]
     medians = np.nanmedian(matrix, axis=0)
     filled = np.where(np.isfinite(matrix), matrix, medians)
     model = IsolationForest(n_estimators=100, random_state=RANDOM_STATE)

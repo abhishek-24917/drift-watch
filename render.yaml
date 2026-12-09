@@ -1,14 +1,23 @@
-# Render Blueprint — minimal in Phase 0; storage/free-tier strategy finalized in Phase 10
-# (check current free-tier limits before relying on persistent disk / DB expiry behaviour).
+# Render Blueprint — verified against Render's free-tier docs (Dec 2026):
+# - Free web: 512 MB RAM, spins down after 15 min idle (~1 min wake), 750 instance-hours/month.
+# - Free Postgres: 1 GB, ONE per workspace, expires 30 days after creation (+14d grace, then deleted).
+# - Free services have an EPHEMERAL filesystem (no persistent disks): uploaded Parquet files
+#   vanish on restart/redeploy/spin-down. Fallback chosen: DRIFTWATCH_SEED_DEMO=true makes the
+#   container CMD re-seed the demo (project + uploads) on boot whenever the reference file is
+#   missing, so the public demo always comes back populated. For durable user data, upgrade
+#   the Postgres plan (and/or attach a paid persistent disk) — see README "Deployment".
 services:
   - type: web
     name: driftwatch
     runtime: docker
+    plan: free
     dockerfilePath: ./Dockerfile
     healthCheckPath: /health
     envVars:
       - key: DRIFTWATCH_ALLOW_MODEL_UPLOAD
         value: "false"
+      - key: DRIFTWATCH_SEED_DEMO
+        value: "true"
       - key: DRIFTWATCH_DATABASE_URL
         fromDatabase:
           name: driftwatch-db
@@ -17,3 +26,4 @@ databases:
   - name: driftwatch-db
     databaseName: driftwatch
     user: driftwatch
+    plan: free

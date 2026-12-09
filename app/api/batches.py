@@ -29,39 +29,47 @@ from app.services.ingestion import (
 router = APIRouter(prefix="/projects/{project_id}/batches", tags=["batches"])
 
 
-def _prediction_rows(batch_id: int, frame: Any, schema: dict[str, str]) -> list[Prediction]:
+def _prediction_mappings(batch_id: int, frame: Any, schema: dict[str, str]) -> list[dict[str, Any]]:
+    """Vectorized prediction-row construction (bulk-insert friendly; no per-row ORM)."""
     id_cols = features_of_role(schema, "id")
     pred_cols = features_of_role(schema, "prediction")
     proba_cols = [c for c in pred_cols if "proba" in c.lower()]
     pred_col = pred_cols[0] if pred_cols else None
-    rows: list[Prediction] = []
-    for idx, record in enumerate(frame.to_dict("records")):
-        row_key = str(record[id_cols[0]]) if id_cols else str(idx)
+    n = len(frame)
+    row_keys = (
+        frame[id_cols[0]].astype(str).tolist()
+        if id_cols and id_cols[0] in frame.columns
+        else [str(i) for i in range(n)]
+    )
+    pred_values = frame[pred_col].tolist() if pred_col and pred_col in frame.columns else [None] * n
+    proba_values = (
+        frame[proba_cols[0]].tolist()
+        if proba_cols and proba_cols[0] in frame.columns
+        else [None] * n
+    )
+    mappings: list[dict[str, Any]] = []
+    for row_key, value, pv in zip(row_keys, pred_values, proba_values, strict=True):
         pred_float: float | None = None
         pred_label: str | None = None
-        if pred_col is not None:
-            value = record.get(pred_col)
-            if isinstance(value, (int, float, np.integer, np.floating)) and np.isfinite(
-                float(value)
-            ):
-                pred_float = float(value)
-            elif value is not None and not (isinstance(value, float) and np.isnan(value)):
-                pred_label = str(value)
-        proba: float | None = None
-        if proba_cols:
-            pv = record.get(proba_cols[0])
-            if isinstance(pv, (int, float, np.integer, np.floating)):
-                proba = numpy_nan_to_none(float(pv))
-        rows.append(
-            Prediction(
-                batch_id=batch_id,
-                row_key=row_key,
-                prediction_float=pred_float,
-                prediction_label=pred_label,
-                prediction_proba=proba,
-            )
+        if isinstance(value, (int, float, np.integer, np.floating)) and np.isfinite(float(value)):
+            pred_float = float(value)
+        elif value is not None and not (isinstance(value, float) and np.isnan(value)):
+            pred_label = str(value)
+        proba = (
+            numpy_nan_to_none(float(pv))
+            if isinstance(pv, (int, float, np.integer, np.floating))
+            else None
         )
-    return rows
+        mappings.append(
+            {
+                "batch_id": batch_id,
+                "row_key": row_key,
+                "prediction_float": pred_float,
+                "prediction_label": pred_label,
+                "prediction_proba": proba,
+            }
+        )
+    return mappings
 
 
 @router.post(
@@ -125,7 +133,9 @@ async def upload_batch(
     )
     db.add(batch)
     db.flush()
-    db.add_all(_prediction_rows(batch.id, frame, schema))
+    _mappings = _prediction_mappings(batch.id, frame, schema)
+    for _offset in range(0, len(_mappings), 5000):
+        db.bulk_insert_mappings(Prediction, _mappings[_offset : _offset + 5000])
 
     reference_frame = read_parquet(reference_row.storage_path)
     config = DriftConfig()

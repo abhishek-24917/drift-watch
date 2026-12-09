@@ -77,7 +77,9 @@ export async function renderDrift(root, pid) {
         el("span", { class: "muted" }, ` · drifted share ${fmtPct(run.drifted_feature_share)} · ${run.low_confidence ? "LOW CONFIDENCE (small batch)" : "normal confidence"}` +
           (run.multivariate_anomaly_rate != null ? ` · anomaly rate ${fmtPct(run.multivariate_anomaly_rate, 1)}` : "")),
         run.prediction_drift ? el("p", { class: "muted" }, `Prediction drift run: ${run.prediction_drift.features?.filter((f) => f.drifted).length || 0} drifted feature(s) (separate signal).`) : null,
-        (run.quality_findings || []).map((q) => el("p", {}, el("span", { class: "badge warning" }, "QUALITY"), ` ${q.message}`)),
+        ...(run.quality_findings || []).map((q) =>
+          el("p", {}, [el("span", { class: "badge warning" }, "QUALITY"), ` ${q.message}`])
+        ),
       );
 
       const features = [...(run.features || [])].sort((a, b) => compare(a, b, sortState.key));

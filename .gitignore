@@ -14,6 +14,8 @@ build/
 data/storage/*
 !data/storage/.gitkeep
 benchmarks/results/_tmp/
+*.db
+*.db-journal
 node_modules/
 .DS_Store
 .idea/

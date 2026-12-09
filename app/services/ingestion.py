@@ -197,8 +197,14 @@ def compute_feature_importance(
         )
         if int(mask.sum()) < 50 or y[mask].nunique() < 2:
             return ImportanceResult(equal, "equal (target not usable for importance)")
+        # Importance is a ranking aid: train on a deterministic ≤20k subsample (documented
+        # in method string) so reference registration stays fast on 100k-row uploads.
+        usable_idx = np.flatnonzero(mask.to_numpy())
+        if usable_idx.size > 20_000:
+            rng = np.random.default_rng(42)
+            usable_idx = np.sort(rng.choice(usable_idx, size=20_000, replace=False))
         pipe = Pipeline([("pre", pre), ("model", model)])
-        pipe.fit(frame.loc[mask, feature_cols], y[mask])
+        pipe.fit(frame.iloc[usable_idx][feature_cols], y.iloc[usable_idx])
         names = list(pipe.named_steps["pre"].get_feature_names_out())
         importances = pipe.named_steps["model"].feature_importances_
         weights = {c: 0.0 for c in feature_cols}
@@ -213,7 +219,9 @@ def compute_feature_importance(
         if total <= 0:
             return ImportanceResult(equal, "equal (zero total importance)")
         weights = {k: v / total for k, v in weights.items()}
-        return ImportanceResult(weights, "random_forest_impurity (reference target)")
+        return ImportanceResult(
+            weights, "random_forest_impurity (reference target, ≤20k subsample)"
+        )
     except Exception:
         return ImportanceResult(equal, "equal (importance computation failed)")
 

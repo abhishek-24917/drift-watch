@@ -81,3 +81,17 @@ One short entry per non-obvious choice. Newest last.
 - A challenger result needs ≥100 labeled rows and a ≥5% relative margin on the primary metric to
   count as "beats champion". Promotion is explicit-only and persists the challenger artifact (joblib)
   recorded on the snapshot; it never loads user-supplied artifacts.
+
+## ADR-010 — Deployment fallback + load hardening (Phase 10)
+- **Render free tier verified (Dec 2026):** web spins down after 15 min idle (512 MB RAM, 750 h/month);
+  Postgres is 1 GB and **expires 30 days after creation** (+14d grace, then deleted); filesystems are
+  ephemeral (no persistent disks on free). Chosen fallback: `DRIFTWATCH_SEED_DEMO=true` re-seeds the
+  demo on every boot when its reference file is missing (`scripts/seed_demo.py --if-needed`, run by the
+  Docker CMD after migrations). Durable data requires a paid Postgres/disk — documented in README/render.yaml.
+- **Model artifacts are never loaded** (stronger than subprocess isolation): uploads are stored only,
+  gated by `ALLOW_MODEL_UPLOAD=false` by default. Promoted challenger artifacts are DriftWatch-generated.
+- **Load check (100k×52 Parquet, local SQLite):** reference registration 60.8s → 10.6s and batch analysis
+  17.5s → 11.2s after (a) deterministic ≤20k subsamples for RandomForest importance and IsolationForest
+  training (both documented in-method), and (b) vectorized bulk prediction inserts. Pure drift comparison
+  alone measured 4.6s earlier; the remainder is parsing, Parquet IO, DB writes, and recommendation.
+- Security headers: `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`.

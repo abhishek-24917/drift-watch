@@ -17,10 +17,14 @@ COPY pyproject.toml README.md ./
 COPY app ./app
 COPY alembic ./alembic
 COPY alembic.ini ./
+COPY scripts ./scripts
+COPY benchmarks/results ./benchmarks/results
 ENV PATH="/opt/venv/bin:$PATH" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 RUN mkdir -p data/storage && chown -R appuser:appuser /app
 USER appuser
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Migrate, optionally restore the seeded demo (free-tier filesystems are ephemeral),
+# then serve. DRIFTWATCH_SEED_DEMO=true enables the boot-time restore.
+CMD ["sh", "-c", "python -m alembic upgrade head && if [ \"$DRIFTWATCH_SEED_DEMO\" = \"true\" ]; then python scripts/seed_demo.py --if-needed || true; fi && uvicorn app.main:app --host 0.0.0.0 --port 8000"]

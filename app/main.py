@@ -130,6 +130,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             },
         )
         response.headers["X-Request-ID"] = request_id  # type: ignore[attr-defined]
+        # Security headers (Phase 10 hardening): no-sniff, no framing, minimal referrer.
+        response.headers["X-Content-Type-Options"] = "nosniff"  # type: ignore[attr-defined]
+        response.headers["X-Frame-Options"] = "DENY"  # type: ignore[attr-defined]
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"  # type: ignore[attr-defined]
         return response
 
     @app.exception_handler(StarletteHTTPException)
