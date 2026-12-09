@@ -94,6 +94,12 @@ def test_async_stream_status_and_sse(client: TestClient) -> None:
     history = client.get(f"/api/v1/projects/{pid}/stream/events/history").json()
     assert len(history) >= 1
 
+    series = client.get(f"/api/v1/projects/{pid}/stream/series")
+    assert series.status_code == 200, series.text
+    body = series.json()
+    assert "temperature" in body["series"]
+    assert body["events"] and body["injections"]
+
 
 def test_stream_pause_resume_stop(client: TestClient) -> None:
     pid = _project(client, name="lifecycle-project")

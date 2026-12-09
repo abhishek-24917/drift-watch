@@ -190,6 +190,32 @@ def stream_history(
     )
 
 
+@router.get("/stream/series")
+def stream_series(project_id: int, db: Annotated[Session, Depends(get_db)]) -> dict[str, Any]:
+    """Rolling-mean input data + event markers from the in-memory stream frame."""
+    get_project_or_404(db, project_id)
+    manager = _MANAGERS.get(project_id)
+    if manager is None:
+        raise HTTPException(status_code=404, detail="No stream session for this project.")
+    frame = manager.frame
+    numeric_cols = [c for c in frame.columns if pd.api.types.is_numeric_dtype(frame[c])]
+    # Downsample to at most 500 points for charting.
+    step = max(1, len(frame) // 500)
+    series: dict[str, list[float | None]] = {}
+    for col in numeric_cols:
+        values = pd.to_numeric(frame[col], errors="coerce")
+        rolled = values.rolling(window=max(5, step * 10), min_periods=1).mean()
+        series[col] = [(None if pd.isna(v) else float(v)) for v in rolled.iloc[::step].tolist()]
+    return {
+        "status": manager.status,
+        "step": step,
+        "indices": list(range(0, len(frame), step)),
+        "series": series,
+        "events": [_event_payload(e) for e in manager.events],
+        "injections": manager.injections,
+    }
+
+
 @router.get("/stream/events")
 async def stream_events_sse(
     project_id: int, db: Annotated[Session, Depends(get_db)]

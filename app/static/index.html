@@ -1,15 +1,38 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>DriftWatch</title>
+    <title>DriftWatch — ML monitoring</title>
+    <meta name="description" content="DriftWatch detects data drift, prediction drift, concept-drift signals and measured performance degradation — and explains what to do next." />
+    <link rel="stylesheet" href="./css/styles.css" />
+    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
   </head>
   <body>
-    <main>
-      <h1>DriftWatch</h1>
-      <p>API running. The monitoring dashboard is built in Phase 7.</p>
-      <p>Health: <a href="/health">/health</a> · API docs: <a href="/docs">/docs</a></p>
+    <a class="skip-link" href="#app-main">Skip to content</a>
+    <header class="topbar">
+      <a class="brand" href="#/">👁 DriftWatch</a>
+      <nav aria-label="Main">
+        <a href="#/">Overview</a>
+        <a href="#/benchmarks">Benchmarks</a>
+      </nav>
+      <span class="spacer"></span>
+      <label class="inline-label" for="api-key-input">API key
+        <input id="api-key-input" type="password" autocomplete="off" placeholder="(if configured)" aria-label="API key for write requests" />
+      </label>
+      <button id="theme-toggle" type="button" aria-label="Toggle light/dark theme">🌙 Dark</button>
+    </header>
+    <main id="app-main">
+      <div id="app" aria-live="polite">
+        <p class="muted">Loading DriftWatch…</p>
+      </div>
     </main>
+    <footer class="footer">
+      <span>Drift ≠ degradation. Performance claims need labels.</span>
+      <span class="muted"> · </span>
+      <a href="/docs">API docs</a>
+    </footer>
+    <div id="toast" role="status" aria-live="polite"></div>
+    <script type="module" src="./js/app.js"></script>
   </body>
 </html>
