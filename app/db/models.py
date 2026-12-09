@@ -235,6 +235,25 @@ class Alert(Base):
     )
 
 
+class Report(Base):
+    __tablename__ = "reports"
+    __table_args__ = (Index("ix_reports_project_created", "project_id", "created_at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    project_id: Mapped[int] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    drift_run_id: Mapped[int | None] = mapped_column(
+        ForeignKey("drift_runs.id", ondelete="SET NULL"), nullable=True
+    )
+    kind: Mapped[str] = mapped_column(String(32), nullable=False, default="on_demand")
+    format: Mapped[str] = mapped_column(String(16), nullable=False)
+    storage_path: Mapped[str] = mapped_column(String(1024), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
 class ChallengerSnapshot(Base):
     __tablename__ = "challenger_snapshots"
     __table_args__ = (Index("ix_challenger_snapshots_project_created", "project_id", "created_at"),)

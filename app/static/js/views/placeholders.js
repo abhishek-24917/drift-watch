@@ -1,13 +1,7 @@
-// Reports (Phase 8) and Benchmarks (Phase 9) pages — honest empty states until backend lands.
+// Benchmarks page (Phase 9) — honest empty state until the harness lands.
+// Reports live in views/reports.js (Phase 8).
 
-import { el, emptyState, projectNav } from "../utils.js";
-
-export function renderReports(root, pid) {
-  root.replaceChildren(el("h1", {}, "Reports"), pid ? projectNav(pid, "reports") : null);
-  const box = el("div");
-  root.append(box);
-  emptyState(box, "Reports arrive in Phase 8.", "On-demand and scheduled HTML/JSON reports (executive summary, four signals, drift tables + plots, performance CIs, Evidently appendix) are built next phase against this same layout.");
-}
+import { el, emptyState } from "../utils.js";
 
 export function renderBenchmarks(root) {
   root.replaceChildren(el("h1", {}, "Detector benchmarks"));

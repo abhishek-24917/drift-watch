@@ -74,4 +74,7 @@ export const api = {
   resumeStream: (pid) => api.postJson(`/api/v1/projects/${pid}/stream/resume`, {}),
   stopStream: (pid) => api.postJson(`/api/v1/projects/${pid}/stream/stop`, {}),
   simulate: (pid, payload) => api.postJson(`/api/v1/projects/${pid}/simulate`, payload),
+  listReports: (pid) => request(`/api/v1/projects/${pid}/reports?limit=100`),
+  createReport: (pid, driftRunId = null) =>
+    api.postJson(`/api/v1/projects/${pid}/reports`, driftRunId ? { drift_run_id: driftRunId } : {}),
 };

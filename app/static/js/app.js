@@ -5,7 +5,8 @@ import { renderWizard } from "./views/wizard.js";
 import { renderDrift } from "./views/drift.js";
 import { renderPerformance } from "./views/performance.js";
 import { renderStream } from "./views/stream.js";
-import { renderReports, renderBenchmarks } from "./views/placeholders.js";
+import { renderReports } from "./views/reports.js";
+import { renderBenchmarks } from "./views/placeholders.js";
 import { parseHash, errorState } from "./utils.js";
 import { getApiKey, setApiKey } from "./api.js";
 

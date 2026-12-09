@@ -34,6 +34,8 @@ class Settings(BaseSettings):
     max_rows: int = 1_000_000
     max_columns: int = 500
     cors_origins: str = "*"
+    report_scheduler_enabled: bool = False
+    report_interval_seconds: int = 3600
 
     @computed_field  # type: ignore[prop-decorator]
     @property

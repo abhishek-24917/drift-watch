@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>{{ report.title }}</title>
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #17202a; max-width: 960px; margin: 0 auto; padding: 24px; line-height: 1.5; }
+  h1 { font-size: 1.6rem; } h2 { font-size: 1.2rem; margin-top: 28px; border-bottom: 1px solid #d5dce4; padding-bottom: 4px; }
+  table { border-collapse: collapse; width: 100%; font-size: .92rem; }
+  th, td { border: 1px solid #d5dce4; padding: 6px 8px; text-align: left; }
+  .meta { color: #5b6a7a; font-size: .9rem; }
+  .sev-critical { color: #b91c1c; font-weight: 700; } .sev-warning { color: #c2410c; font-weight: 700; }
+  .sev-watch { color: #b45309; font-weight: 700; } .sev-ok { color: #15803d; font-weight: 700; }
+  .signal-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+  .signal { border: 1px solid #d5dce4; border-radius: 8px; padding: 10px; }
+  pre { background: #eef1f5; padding: 10px; overflow-x: auto; font-size: .8rem; }
+  @media print { body { max-width: none; } h2 { break-after: avoid; } table, .signal { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<h1>{{ report.title }}</h1>
+<p class="meta">Generated {{ report.generated_at }} · Project “{{ report.project.name }}” ({{ report.project.task_type }}) · Drift run #{{ report.drift_run.id }} (batch {{ report.drift_run.batch_id }})</p>
+
+<h2>Executive summary</h2>
+<p><strong>Recommended action: {{ report.executive_summary.action }}</strong>
+{% if report.executive_summary.secondary_actions %} (also: {{ report.executive_summary.secondary_actions | join(", ") }}){% endif %}
+ · severity <span class="sev-{{ report.executive_summary.severity | lower }}">{{ report.executive_summary.severity }}</span>
+ · confidence {{ "%.2f" | format(report.executive_summary.confidence or 0) }}
+{% if report.executive_summary.rule_id %} · rule {{ report.executive_summary.rule_id }}{% endif %}</p>
+<p>{{ report.executive_summary.summary }}</p>
+{% if report.executive_summary.evidence %}
+<h3>Evidence</h3>
+<ul>{% for e in report.executive_summary.evidence %}<li>{{ e }}</li>{% endfor %}</ul>
+{% endif %}
+{% if report.executive_summary.why_not %}
+<h3>Why not a stronger action?</h3>
+<ul>{% for e in report.executive_summary.why_not %}<li>{{ e }}</li>{% endfor %}</ul>
+{% endif %}
+
+<h2>Four signals</h2>
+<div class="signal-grid">
+  <div class="signal"><strong>Data drift</strong><br/>
+    {{ "Drifted" if report.four_signals.data_drift.dataset_drift else "Stable" }}
+    (share {{ "%.0f%%" | format(report.four_signals.data_drift.drifted_feature_share * 100) }},
+    importance-weighted {{ "%.0f%%" | format(report.four_signals.data_drift.importance_weighted_share * 100) }})</div>
+  <div class="signal"><strong>Prediction drift</strong><br/>
+    {% if report.four_signals.prediction_drift %}{{ report.four_signals.prediction_drift.dataset_drift }}{% else %}not computed{% endif %}</div>
+  <div class="signal"><strong>Concept signal</strong><br/>
+    {{ report.four_signals.concept_signal.error_stream_events }} error-stream event(s);
+    performance status: {{ report.four_signals.concept_signal.performance_status }}</div>
+  <div class="signal"><strong>Measured performance</strong><br/>
+    status: {{ report.four_signals.measured_performance.status or "unknown" }}</div>
+</div>
+<p class="meta">Reminder: data drift does not by itself prove accuracy loss, and accuracy can drop with no input drift (pure concept drift).</p>
+
+<h2>Drifted features</h2>
+<table>
+<tr><th>Feature</th><th>Test</th><th>PSI</th><th>Effect</th><th>p (raw)</th><th>p (BH-adj)</th><th>Severity</th><th>Drifted</th><th>Importance</th></tr>
+{% for f in report.drifted_features %}
+<tr><td>{{ f.feature }}</td><td>{{ f.test }}</td><td>{{ "%.3f" | format(f.psi) if f.psi is not none else "—" }}</td>
+<td>{{ "%.3f" | format(f.effect_size) if f.effect_size is not none else "—" }}</td>
+<td>{{ f.p_value }}</td><td>{{ f.p_value_adjusted }}</td><td>{{ f.severity }}</td><td>{{ "yes" if f.drifted else "no" }}</td><td>{{ "%.3f" | format(f.importance_weight) }}</td></tr>
+{% endfor %}
+</table>
+{% for feature, html in figures.items() %}
+<h3>{{ feature }}</h3>
+{{ html | safe }}
+{% endfor %}
+
+<h2>Data-quality findings</h2>
+{% if report.quality_findings %}
+<table><tr><th>Check</th><th>Feature</th><th>Severity</th><th>Message</th></tr>
+{% for q in report.quality_findings %}
+<tr><td>{{ q.check }}</td><td>{{ q.feature or "—" }}</td><td>{{ q.severity }}</td><td>{{ q.message }}</td></tr>
+{% endfor %}</table>
+{% else %}<p>None.</p>{% endif %}
+
+<h2>Multivariate anomalies</h2>
+<p>Anomaly rate: {{ report.multivariate.anomaly_rate }} · details: {{ report.multivariate.details or "not computed" }}</p>
+
+<h2>Performance before / after</h2>
+{% if report.performance.deltas %}
+<table><tr><th>Metric</th><th>Baseline</th><th>Current</th><th>Delta</th><th>95% CI</th></tr>
+{% for name, d in report.performance.deltas.items() %}
+<tr><td>{{ name }}</td><td>{{ d.baseline }}</td><td>{{ d.current }}</td><td>{{ d.delta }}</td><td>[{{ d.ci_low }}, {{ d.ci_high }}]</td></tr>
+{% endfor %}</table>
+<p>Status: <strong>{{ report.performance.status }}</strong>{% if report.performance.reason %} — {{ report.performance.reason }}{% endif %}</p>
+{% else %}
+<p>Status: <strong>{{ report.performance.status }}</strong>{% if report.performance.reason %} — {{ report.performance.reason }}{% endif %}</p>
+{% endif %}
+
+<h2>Stream events (latest {{ report.stream_events | length }})</h2>
+{% if report.stream_events %}
+<table><tr><th>Index</th><th>Feature</th><th>Detector</th><th>Value</th></tr>
+{% for e in report.stream_events[:50] %}
+<tr><td>{{ e.index }}</td><td>{{ e.feature }}</td><td>{{ e.detector }}</td><td>{{ e.detected_at_value }}</td></tr>
+{% endfor %}</table>
+{% else %}<p>None recorded.</p>{% endif %}
+
+<h2>Challengers</h2>
+{% if report.challengers %}
+<table><tr><th>Type</th><th>Primary metric</th><th>Rolling metric</th><th>Δ vs champion</th><th>Beats champion</th></tr>
+{% for c in report.challengers %}
+<tr><td>{{ c.type }}</td><td>{{ c.primary_metric or "—" }}</td><td>{{ c.rolling_metric }}</td><td>{{ c.vs_champion_delta }}</td><td>{{ "yes" if c.beats_champion else "no" }}</td></tr>
+{% endfor %}</table>
+{% else %}<p>No challenger runs recorded.</p>{% endif %}
+
+<h2>Methodology &amp; thresholds</h2>
+<p>{{ report.methodology.summary }}</p>
+<pre>{{ report.methodology.thresholds | tojson(indent=2) }}</pre>
+
+<h2>Appendix A — Evidently cross-check</h2>
+{% if report.evidently_appendix.available %}
+<p>Library: {{ report.evidently_appendix.library }}. Max |Δp| vs DriftWatch:
+{{ report.evidently_appendix.max_abs_p_value_difference }}</p>
+<table><tr><th>Feature</th><th>DriftWatch KS p</th><th>Evidently KS p</th></tr>
+{% for feat, vals in report.evidently_appendix.per_feature.items() %}
+<tr><td>{{ feat }}</td><td>{{ vals.driftwatch }}</td><td>{{ vals.evidently }}</td></tr>
+{% endfor %}</table>
+{% else %}
+<p>Evidently cross-check unavailable: {{ report.evidently_appendix.error }}</p>
+{% endif %}
+
+<h2>Appendix B — Reproducibility</h2>
+<pre>{{ report.reproducibility | tojson(indent=2) }}</pre>
+<p class="meta">Print this page via your browser (“Save as PDF”) for a static copy. Numbers come from the persisted drift run and labels; see docs/methodology.md for definitions and known limitations (e.g. KS sample-size sensitivity, ADWIN false-alarm trade-offs, no accuracy claims without labels).</p>
+</body>
+</html>

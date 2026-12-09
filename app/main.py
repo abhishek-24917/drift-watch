@@ -63,7 +63,22 @@ def _error_response(status_code: int, code: str, message: str, request_id: str) 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    stop_event = None
+    task = None
+    settings: Settings | None = getattr(app.state, "settings", None)
+    if settings is not None and settings.report_scheduler_enabled:
+        import asyncio
+
+        from app.services.reports.scheduler import run_scheduler
+
+        stop_event = asyncio.Event()
+        task = asyncio.create_task(run_scheduler(app.state.session_factory, settings, stop_event))
+        app.state.report_scheduler_task = task
     yield
+    if stop_event is not None:
+        stop_event.set()
+    if task is not None:
+        task.cancel()
     engine = getattr(app.state, "engine", None)
     if engine is not None:
         engine.dispose()
@@ -155,6 +170,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     from app.api.performance import router as performance_router
     from app.api.projects import router as projects_router
     from app.api.recommendations import router as recommendations_router
+    from app.api.reports import router as reports_router
     from app.api.stream import router as stream_router
 
     api_v1 = APIRouter(prefix="/api/v1")
@@ -168,6 +184,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         stream_router,
         challengers_router,
         recommendations_router,
+        reports_router,
     ):
         api_v1.include_router(_router)
     app.include_router(health_router)

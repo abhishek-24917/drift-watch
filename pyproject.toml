@@ -64,7 +64,7 @@ warn_unreachable = true
 files = ["app"]
 
 [[tool.mypy.overrides]]
-module = ["river.*", "evidently.*", "lightgbm.*", "pandas", "pandas.*", "scipy", "scipy.*", "sklearn", "sklearn.*", "joblib"]
+module = ["river.*", "evidently.*", "lightgbm.*", "pandas", "pandas.*", "scipy", "scipy.*", "sklearn", "sklearn.*", "joblib", "plotly", "plotly.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
