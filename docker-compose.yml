@@ -1,0 +1,36 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: driftwatch
+      POSTGRES_PASSWORD: driftwatch
+      POSTGRES_DB: driftwatch
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U driftwatch -d driftwatch"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    ports:
+      - "5432:5432"
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DRIFTWATCH_DATABASE_URL: postgresql+psycopg://driftwatch:driftwatch@db:5432/driftwatch
+      DRIFTWATCH_ALLOW_MODEL_UPLOAD: "false"
+      DRIFTWATCH_STORAGE_DIR: data/storage
+    volumes:
+      - storage:/app/data/storage
+    ports:
+      - "8000:8000"
+    # Run migrations then serve (Phase 0 baseline; revisit entrypoint in Phase 10 hardening).
+    command: sh -c "python -m alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+
+volumes:
+  pgdata:
+  storage:

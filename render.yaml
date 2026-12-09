@@ -1,0 +1,19 @@
+# Render Blueprint — minimal in Phase 0; storage/free-tier strategy finalized in Phase 10
+# (check current free-tier limits before relying on persistent disk / DB expiry behaviour).
+services:
+  - type: web
+    name: driftwatch
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: DRIFTWATCH_ALLOW_MODEL_UPLOAD
+        value: "false"
+      - key: DRIFTWATCH_DATABASE_URL
+        fromDatabase:
+          name: driftwatch-db
+          property: connectionString
+databases:
+  - name: driftwatch-db
+    databaseName: driftwatch
+    user: driftwatch

@@ -1,0 +1,15 @@
+# Local hooks (no network needed): uses the project venv's ruff.
+# Run: pre-commit install && pre-commit run --all-files
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check
+        entry: python -m ruff check
+        language: system
+        types: [python]
+      - id: ruff-format
+        name: ruff format
+        entry: python -m ruff format
+        language: system
+        types: [python]

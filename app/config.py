@@ -1,0 +1,46 @@
+"""Application settings (env-prefixed ``DRIFTWATCH_``).
+
+Security default: ``allow_model_upload`` is False — loading joblib/pickle
+artifacts executes arbitrary code, so model-file upload stays off unless a
+trusted local deployment explicitly enables it (see README / CLAUDE.md §9).
+"""
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import Field, computed_field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_prefix="DRIFTWATCH_",
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    database_url: str = Field(
+        default="postgresql+psycopg://driftwatch:driftwatch@localhost:5432/driftwatch",
+        description="SQLAlchemy database URL (PostgreSQL in prod; SQLite in tests).",
+    )
+    api_key: str = Field(default="", description="X-API-Key for write endpoints (Phase 2+).")
+    allow_model_upload: bool = Field(
+        default=False,
+        description="SECURITY: enabling pickle/joblib model upload allows arbitrary code execution.",
+    )
+    storage_dir: Path = Field(default=Path("data/storage"))
+    max_upload_mb: int = 50
+    max_rows: int = 1_000_000
+    max_columns: int = 500
+    cors_origins: str = "*"
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()] or ["*"]
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    return Settings()

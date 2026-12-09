@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: driftwatch
+          POSTGRES_PASSWORD: driftwatch
+          POSTGRES_DB: driftwatch
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U driftwatch -d driftwatch"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install (core + dev)
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: Ruff
+        run: |
+          ruff check app tests
+          ruff format --check app tests
+      - name: Mypy
+        run: mypy app
+      - name: Pytest (coverage gate in Phase 1+; Phase 0 measures only)
+        env:
+          DRIFTWATCH_DATABASE_URL: postgresql+psycopg://driftwatch:driftwatch@localhost:5432/driftwatch
+        run: pytest --cov=app --cov-report=term-missing
+      - name: Alembic baseline applies to Postgres
+        env:
+          DRIFTWATCH_DATABASE_URL: postgresql+psycopg://driftwatch:driftwatch@localhost:5432/driftwatch
+        run: |
+          alembic upgrade head
+          python -c "import urllib.request,sys; print(urllib.request.urlopen('http://127.0.0.1:1/health').status)" || true

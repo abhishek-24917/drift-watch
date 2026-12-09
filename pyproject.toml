@@ -1,0 +1,85 @@
+[build-system]
+requires = ["hatchling==1.27.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "driftwatch"
+version = "0.1.0"
+description = "DriftWatch — ML model monitoring: data/prediction/concept drift and measured performance degradation, with explainable recommendations."
+readme = "README.md"
+requires-python = ">=3.11,<3.14"
+license = { text = "MIT" }
+authors = [{ name = "DriftWatch contributors" }]
+
+# Core pinned deps (verified against PyPI availability, Phase 0).
+# ML libraries are in the [ml] extra until their adapter phases (see docs/decisions.md ADR-002).
+dependencies = [
+    "fastapi==0.166.0",
+    "uvicorn==0.56.0",
+    "pydantic==2.14.4",
+    "pydantic-settings==2.16.4",
+    "sqlalchemy==2.0.59",
+    "alembic==1.20.1",
+    "psycopg[binary]==3.3.10",
+    "python-multipart==0.0.34",
+    "numpy==2.3.5",
+    "pandas==2.3.3",
+    "scipy==1.18.1",
+    "pyarrow==21.0.0",
+    "plotly==6.9.0",
+    "jinja2==3.1.6",
+]
+
+[project.optional-dependencies]
+# Installed from Phase 1 (Evidently cross-check) / Phase 2 (sklearn) / Phase 4 (River) / Phase 5 (LightGBM)
+# onward, after inspecting the installed APIs — see app/adapters/.
+ml = [
+    "scikit-learn==1.9.1",
+    "lightgbm==4.7.0",
+    "river==0.27.0",
+    "evidently==0.7.23",
+]
+dev = [
+    "pytest==9.2.0",
+    "pytest-cov==6.2.1",
+    "httpx==0.29.0",
+    "ruff==0.17.6",
+    "mypy==2.4.1",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["app", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+warn_unreachable = true
+files = ["app"]
+
+[[tool.mypy.overrides]]
+module = ["river.*", "evidently.*", "lightgbm.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = ["error::DeprecationWarning"]
+
+[tool.coverage.run]
+source = ["app"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 85
+show_missing = true
+skip_covered = false
+exclude_lines = ["pragma: no cover", "if TYPE_CHECKING:", "raise NotImplementedError"]

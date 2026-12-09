@@ -1,0 +1,34 @@
+# Architecture Decision Records (ADR)
+
+One short entry per non-obvious choice. Newest last.
+
+## ADR-001 — Canonical Python 3.12 in Docker/CI; 3.11+ supported, 3.13 local OK
+- **Context:** Brief requires Python 3.11+. Local machine runs 3.13.7; Docker is absent locally.
+  ML wheels (LightGBM/River/Evidently) historically lag the newest CPython.
+- **Decision:** `requires-python = >=3.11,<3.14`. Docker + CI pin **3.12**. Code must not use
+  3.12+-only stdlib features without a guard. Verify ML extras on 3.12 before Phase 1/4/5.
+- **Consequence:** Local Phase 0 verification runs core stack on 3.13; `make up`/CI exercise 3.12 + Postgres.
+
+## ADR-002 — ML libraries in a `[ml]` extra until their adapter phases
+- **Context:** Brief: pin exact versions, inspect installed River/Evidently APIs before coding against them.
+- **Decision:** Phase 0 pins `scikit-learn==1.9.1`, `lightgbm==4.7.0`, `river==0.27.0`,
+  `evidently==0.7.23` in `[project.optional-dependencies].ml` (versions confirmed available on PyPI
+  via `pip index`, 2026-12-09). They are **not** installed/required until Phases 1/2/4/5, when their
+  adapters are written against the inspected API. Move into main dependencies in the phase that
+  first imports them, after a successful install + smoke import on 3.12.
+- **Consequence:** Phase 0 `pip install -e .[dev]` stays light and green; no speculative API use.
+
+## ADR-003 — Incremental DB schema (Phase 0: `projects` only)
+- **Context:** Full 13-table schema in the brief vs. reviewable migrations.
+- **Decision:** Alembic baseline `0001` creates only `projects`. Remaining tables land with the
+  phase that first reads/writes them (Phase 2 ingestion).
+- **Consequence:** Every migration maps to working code; no dead tables.
+
+## ADR-004 — App factory + settings injection for tests
+- `create_app(settings=None)` builds engine/session factory on `app.state`; tests inject a SQLite
+  `Settings`. PostgreSQL is exercised in CI (service container, incl. `alembic upgrade head`) and compose.
+- Health router is mounted at root (`/health`, `/ready`); domain APIs go under `/api/v1`.
+
+## ADR-005 — Environment (verified 2026-12-09)
+- Local: Python 3.13.7, git 2.55, **Docker not installed** → `make up` verified only in CI/compose-capable
+  environments; local verification uses venv + SQLite + TestClient. This is a known gap, not a silent pass.
