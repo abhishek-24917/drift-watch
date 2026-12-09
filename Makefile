@@ -20,8 +20,8 @@ typecheck:
 migrate:     ## alembic upgrade head
 	python -m alembic upgrade head
 
-seed:        ## seeded public demo (Phase 10; stub until then)
+seed:        ## seeded public demo (electricity project with drift scenario)
 	python scripts/seed_demo.py
 
-benchmark:   ## detector benchmark harness (Phase 9; stub until then)
+benchmark:   ## detector benchmark harness (results in benchmarks/results/)
 	python -m benchmarks.run_benchmarks
