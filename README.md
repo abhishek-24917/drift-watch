@@ -100,6 +100,14 @@ Full table in `docs/methodology.md`.
 - `docs/decisions.md` — ADRs (incl. verified River/Evidently API quirks).
 - `docs/architecture.md`, OpenAPI at `/docs` when running.
 
+## Author
+
+**Abhishek Jha** — [github.com/abhishek-24917](https://github.com/abhishek-24917)
+
+DriftWatch was designed and built as a portfolio project demonstrating statistics,
+streaming ML, and production ML engineering. Licensed under the MIT License
+(see `LICENSE`).
+
 ## Limitations (honest)
 
 - No accuracy/performance claims without ground-truth labels — ever.
