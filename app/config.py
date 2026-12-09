@@ -2,7 +2,7 @@
 
 Security default: ``allow_model_upload`` is False — loading joblib/pickle
 artifacts executes arbitrary code, so model-file upload stays off unless a
-trusted local deployment explicitly enables it (see README / CLAUDE.md §9).
+trusted local deployment explicitly enables it (see README "Security" section).
 """
 
 import os

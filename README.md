@@ -95,7 +95,6 @@ Full table in `docs/methodology.md`.
 
 ## Architecture & docs
 
-- `CLAUDE.md` — project guide, methodology summary, phased plan.
 - `docs/methodology.md` — exact statistical definitions, thresholds, measured results, limitations.
 - `docs/decisions.md` — ADRs (incl. verified River/Evidently API quirks).
 - `docs/architecture.md`, OpenAPI at `/docs` when running.

@@ -107,7 +107,12 @@ challenger; beating the champion by a margin on enough labels is RETRAIN evidenc
 
 Ordered, unit-tested rules over all four signals + quality + streaming events +
 challenger results → action / severity / confidence / evidence / "why not" notes.
-See `CLAUDE.md` §6 for the decision table.
+Decision table (ordered rules R1–R11, implemented in `app/services/recommend/rules.py`):
+low-confidence → MONITOR; challenger beats champion → RETRAIN; critical quality break →
+INVESTIGATE; drift+degradation → RETRAIN; degradation without drift → INVESTIGATE;
+pipeline quality break → INVESTIGATE; error-stream hint → INVESTIGATE; minor low-importance
+drift → MONITOR; drift without labels → COLLECT_LABELS (+INVESTIGATE); drift with OK
+performance → MONITOR; otherwise NO_ACTION.
 
 ## Measured benchmark results (Phase 9, `make benchmark`)
 

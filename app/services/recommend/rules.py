@@ -1,4 +1,4 @@
-"""Explainable recommendation rules (CLAUDE.md §6 decision table).
+"""Explainable recommendation rules (ordered decision table; see docs/methodology.md).
 
 Ordered rules — first match wins. Every rule returns an action, severity,
 confidence, summary, evidence strings and *why-not* notes. The engine never

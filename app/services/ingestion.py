@@ -1,6 +1,6 @@
 """Upload parsing, schema inference, reference statistics, feature importance.
 
-Security posture (CLAUDE.md §9): only CSV/Parquet by extension, size/row/column
+Security posture: only CSV/Parquet by extension, size/row/column
 caps from settings, server-generated storage filenames (client filenames are
 never used as paths), and column names are treated as untrusted labels.
 """
