@@ -170,6 +170,28 @@ class DriftRun(Base):
     )
 
 
+class StreamEvent(Base):
+    __tablename__ = "stream_events"
+    __table_args__ = (Index("ix_stream_events_project_index", "project_id", "index_in_stream"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    project_id: Mapped[int] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    batch_id: Mapped[int | None] = mapped_column(
+        ForeignKey("batches.id", ondelete="CASCADE"), nullable=True
+    )
+    feature: Mapped[str] = mapped_column(String(255), nullable=False)
+    detector: Mapped[str] = mapped_column(String(64), nullable=False)
+    index_in_stream: Mapped[int] = mapped_column(Integer, nullable=False)
+    timestamp: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    detected_at_value: Mapped[float | None] = mapped_column(Float, nullable=True)
+    params: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
 class PerformanceSnapshot(Base):
     __tablename__ = "performance_snapshots"
     __table_args__ = (Index("ix_perf_snapshots_project_created", "project_id", "created_at"),)

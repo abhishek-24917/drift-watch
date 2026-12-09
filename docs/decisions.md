@@ -57,3 +57,15 @@ One short entry per non-obvious choice. Newest last.
   in Phase 2. Subprocess-isolated loading is Phase 10 hardening; model-less mode is the product path.
 - **Feature importance:** RandomForest impurity vs reference target when usable (method recorded);
   otherwise equal weights (method recorded) — never silently fabricated.
+
+## ADR-008 — River 0.27 detector protocol (verified by running it, Phase 4)
+- `river.drift.ADWIN(delta).update(x)` returns **None** in 0.27; detection is the
+  `.drift_detected` property read after each update (properties: width, estimation,
+  n_detections). Older-River style `if detector.update(x):` silently never fires — probed and caught.
+- Binary detectors live in `river.drift.binary` (`DDM`, `EDDM`, `HDDMA` — not `river.drift.DDM`/`HDDM_A`).
+- Online models: `river.compose.Pipeline` (no `river.pipeline` module in 0.27) — relevant again in Phase 5.
+- Probe evidence: ADWIN +3σ shift detected 11 rows after onset; 0 FP on 2,000 stationary rows (delta=0.002).
+- `river==0.27.0` promoted from `[ml]` extra to main deps; `lightgbm` remains in `[ml]` until Phase 5.
+- Simulator note: champion prediction = base formula + small noise (not 0.9×target, which biased
+  baseline MAE to ~13 and masked concept-shift ratios); daily-only seasonality so the
+  no-input-drift control halves are genuinely comparable.

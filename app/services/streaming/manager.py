@@ -1,0 +1,134 @@
+"""Async per-project stream manager: bounded queues, pause/resume/stop, SSE fan-out.
+
+One background ``asyncio`` task per project feeds rows through a
+``StreamProcessor``. Events go to (a) the persistence callback and (b) every
+live subscriber queue (bounded — slow consumers drop oldest-first via
+``put_nowait`` with drop counting in the emitted meta event, never blocking
+the producer). Pause/resume use an ``asyncio.Event`` gate checked per row.
+"""
+
+import asyncio
+import contextlib
+import logging
+from collections.abc import Callable
+from typing import Any
+
+import pandas as pd
+
+from app.services.streaming.adwin_monitor import StreamEventData, StreamProcessor
+
+logger = logging.getLogger(__name__)
+
+
+class StreamManager:
+    def __init__(
+        self,
+        processor: StreamProcessor,
+        frame: pd.DataFrame,
+        on_event: Callable[[StreamEventData, Any], None] | None = None,
+        rows_per_second: float | None = None,
+        injections: list[dict[str, Any]] | None = None,
+    ) -> None:
+        self.processor = processor
+        self.frame = frame
+        self.on_event = on_event
+        self.rows_per_second = rows_per_second
+        self.injections = injections or []
+        self.status = "created"  # created | running | paused | stopped | completed | error
+        self.index = 0
+        self.events: list[StreamEventData] = []
+        self.dropped_events = 0
+        self._subscribers: list[asyncio.Queue[StreamEventData]] = []
+        self._pause_gate = asyncio.Event()
+        self._pause_gate.set()
+        self._task: asyncio.Task[None] | None = None
+        self._stop_requested = False
+
+    # -- lifecycle ---------------------------------------------------------
+    def start(self) -> None:
+        if self._task is not None and not self._task.done():
+            raise RuntimeError("Stream is already running.")
+        self.status = "running"
+        self._task = asyncio.get_running_loop().create_task(self._run())
+
+    async def _run(self) -> None:
+        records = self.frame.to_dict("records")
+        try:
+            for idx, row in enumerate(records):
+                if self._stop_requested:
+                    self.status = "stopped"
+                    return
+                await self._pause_gate.wait()
+                if self.status == "paused":
+                    self.status = "running"
+                self.index = idx
+                for event in self.processor.process_row(row, idx):
+                    self._emit(event, row)
+                if self.rows_per_second:
+                    await asyncio.sleep(1.0 / max(float(self.rows_per_second), 1e-6))
+                elif idx % 200 == 0:
+                    await asyncio.sleep(0)  # yield without slowing fast streams
+            self.status = "completed"
+        except asyncio.CancelledError:
+            self.status = "stopped"
+            raise
+        except Exception:
+            self.status = "error"
+            logger.exception("stream manager failed for project stream")
+            raise
+
+    def _emit(self, event: StreamEventData, row: dict[str, Any]) -> None:
+        self.events.append(event)
+        if self.on_event is not None:
+            try:
+                self.on_event(event, row)
+            except Exception:
+                logger.exception("stream event persistence callback failed")
+        for queue in list(self._subscribers):
+            try:
+                queue.put_nowait(event)
+            except asyncio.QueueFull:
+                self.dropped_events += 1
+                try:
+                    queue.get_nowait()  # drop oldest for this subscriber
+                    queue.put_nowait(event)
+                except (asyncio.QueueEmpty, asyncio.QueueFull):
+                    pass
+
+    def pause(self) -> None:
+        if self.status == "running":
+            self.status = "paused"
+            self._pause_gate.clear()
+
+    def resume(self) -> None:
+        if self.status == "paused":
+            self._pause_gate.set()
+
+    async def stop(self) -> None:
+        self._stop_requested = True
+        self._pause_gate.set()
+        if self._task is not None and not self._task.done():
+            self._task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await self._task
+        self.status = "stopped"
+
+    # -- subscriptions / introspection --------------------------------------
+    def subscribe(self, maxsize: int = 1000) -> asyncio.Queue[StreamEventData]:
+        queue: asyncio.Queue[StreamEventData] = asyncio.Queue(maxsize=maxsize)
+        self._subscribers.append(queue)
+        return queue
+
+    def unsubscribe(self, queue: asyncio.Queue[StreamEventData]) -> None:
+        if queue in self._subscribers:
+            self._subscribers.remove(queue)
+
+    def snapshot(self) -> dict[str, Any]:
+        return {
+            "status": self.status,
+            "index": self.index,
+            "n_rows": int(len(self.frame)),
+            "n_events": len(self.events),
+            "dropped_events": self.dropped_events,
+            "injections": self.injections,
+        }

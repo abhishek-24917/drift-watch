@@ -30,6 +30,7 @@ dependencies = [
     "jinja2==3.1.6",
     "scikit-learn==1.9.1",
     "evidently==0.7.23",
+    "river==0.27.0",
 ]
 
 [project.optional-dependencies]
@@ -37,7 +38,6 @@ dependencies = [
 # onward, after inspecting the installed APIs — see app/adapters/.
 ml = [
     "lightgbm==4.7.0",
-    "river==0.27.0",
 ]
 dev = [
     "pytest==9.2.0",
