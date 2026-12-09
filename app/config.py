@@ -5,10 +5,11 @@ artifacts executes arbitrary code, so model-file upload stays off unless a
 trusted local deployment explicitly enables it (see README / CLAUDE.md §9).
 """
 
+import os
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field, computed_field, field_validator
+from pydantic import Field, computed_field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -24,6 +25,16 @@ class Settings(BaseSettings):
         default="postgresql+psycopg://driftwatch:driftwatch@localhost:5432/driftwatch",
         description="SQLAlchemy database URL (PostgreSQL in prod; SQLite in tests).",
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _fallback_plain_database_url(cls, data: object) -> object:
+        """Accept plain DATABASE_URL (common on Render) if DRIFTWATCH_DATABASE_URL is unset."""
+        if isinstance(data, dict) and not data.get("database_url"):
+            fallback = os.environ.get("DATABASE_URL")
+            if fallback:
+                data["database_url"] = fallback
+        return data
 
     @field_validator("database_url", mode="before")
     @classmethod
