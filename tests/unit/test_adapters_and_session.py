@@ -10,8 +10,9 @@ from sqlalchemy import text
 
 
 def test_adapters_not_yet_implemented() -> None:
-    with pytest.raises(NotImplementedError, match="Phase 1"):
-        cross_check_drift()
+    # Evidently adapter landed in Phase 1 (tested in test_evidently_crosscheck.py);
+    # River adapter remains a Phase 4 stub.
+    assert callable(cross_check_drift)
     with pytest.raises(NotImplementedError, match="Phase 4"):
         make_adwin()
 

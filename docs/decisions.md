@@ -32,3 +32,17 @@ One short entry per non-obvious choice. Newest last.
 ## ADR-005 — Environment (verified 2026-12-09)
 - Local: Python 3.13.7, git 2.55, **Docker not installed** → `make up` verified only in CI/compose-capable
   environments; local verification uses venv + SQLite + TestClient. This is a known gap, not a silent pass.
+
+## ADR-006 — Evidently 0.7.23 verified; plotly pinned <6; evidently+sklearn → main deps (Phase 1)
+- **Verified by running it** (not guessed): `Report([DataDriftPreset()]).run(current, reference)`
+  (current FIRST), `snapshot.dict()["metrics"]` → per-column `ValueDrift` KS p-values.
+  Adapter: `app/adapters/evidently_adapter.py` (only importer). Evidently emits import-time
+  DeprecationWarnings (np.core alias under NumPy 2.x, litestar `Dependency`) — suppressed
+  narrowly inside the adapter call, since pytest runs with `error::DeprecationWarning`.
+- **Plotly conflict:** evidently 0.7.23 requires `plotly<6,>=5.10.0` → main pin changed
+  `plotly==6.9.0` → `plotly==5.24.1`. Client-side Plotly.js is unaffected.
+- **Deps:** `evidently==0.7.23` + `scikit-learn==1.9.1` moved from `[ml]` extra to main
+  dependencies (Phase 1 cross-check imports them; sklearn is also evidently's own dep and
+  Phase 2's IsolationForest). `river`/`lightgbm` stay in `[ml]` until Phases 4/5 verify them.
+- **Mypy:** pandas/scipy have no usable stubs in this env → `ignore_missing_imports` override
+  for `pandas.*`/`scipy.*`; our code uses `NDArray[np.float64]` + casts at boundaries.

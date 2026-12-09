@@ -26,18 +26,18 @@ dependencies = [
     "pandas==2.3.3",
     "scipy==1.18.1",
     "pyarrow==21.0.0",
-    "plotly==6.9.0",
+    "plotly==5.24.1",
     "jinja2==3.1.6",
+    "scikit-learn==1.9.1",
+    "evidently==0.7.23",
 ]
 
 [project.optional-dependencies]
 # Installed from Phase 1 (Evidently cross-check) / Phase 2 (sklearn) / Phase 4 (River) / Phase 5 (LightGBM)
 # onward, after inspecting the installed APIs — see app/adapters/.
 ml = [
-    "scikit-learn==1.9.1",
     "lightgbm==4.7.0",
     "river==0.27.0",
-    "evidently==0.7.23",
 ]
 dev = [
     "pytest==9.2.0",
@@ -66,12 +66,13 @@ warn_unreachable = true
 files = ["app"]
 
 [[tool.mypy.overrides]]
-module = ["river.*", "evidently.*", "lightgbm.*"]
+module = ["river.*", "evidently.*", "lightgbm.*", "pandas", "pandas.*", "scipy", "scipy.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+markers = ["slow: long-running test (e.g. Evidently cross-check)"]
 filterwarnings = ["error::DeprecationWarning"]
 
 [tool.coverage.run]
