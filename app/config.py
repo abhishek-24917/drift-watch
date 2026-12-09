@@ -8,7 +8,7 @@ trusted local deployment explicitly enables it (see README / CLAUDE.md §9).
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field, computed_field
+from pydantic import Field, computed_field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -24,6 +24,23 @@ class Settings(BaseSettings):
         default="postgresql+psycopg://driftwatch:driftwatch@localhost:5432/driftwatch",
         description="SQLAlchemy database URL (PostgreSQL in prod; SQLite in tests).",
     )
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def _normalize_database_url(cls, value: object) -> object:
+        """Hosted Postgres URLs arrive as postgres:// or postgresql:// (Render/Heroku style).
+
+        Bare postgresql:// makes SQLAlchemy pick the psycopg2 dialect, which we don't
+        install — normalize to the psycopg (v3) driver we pin. Verified fix for the
+        first Render deploy failure (psycopg connection error at boot).
+        """
+        if isinstance(value, str):
+            if value.startswith("postgres://"):
+                return "postgresql+psycopg://" + value[len("postgres://") :]
+            if value.startswith("postgresql://"):
+                return "postgresql+psycopg://" + value[len("postgresql://") :]
+        return value
+
     api_key: str = Field(default="", description="X-API-Key for write endpoints (Phase 2+).")
     allow_model_upload: bool = Field(
         default=False,

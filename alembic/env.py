@@ -4,10 +4,9 @@ import os
 from logging.config import fileConfig
 
 from alembic import context
-from sqlalchemy import engine_from_config, pool
-
 from app.config import Settings
 from app.db.models import Base
+from sqlalchemy import engine_from_config, pool
 
 config = context.config
 
@@ -18,10 +17,10 @@ target_metadata = Base.metadata
 
 
 def _database_url() -> str:
-    url = os.environ.get("DRIFTWATCH_DATABASE_URL")
-    if url:
-        return url
-    return Settings().database_url
+    # Always go through Settings so scheme normalization (postgresql:// -> +psycopg)
+    # applies to env-provided URLs too (Render connection strings are bare postgresql://).
+    env_url = os.environ.get("DRIFTWATCH_DATABASE_URL")
+    return Settings().database_url if not env_url else Settings(database_url=env_url).database_url
 
 
 def run_migrations_offline() -> None:
