@@ -69,3 +69,15 @@ One short entry per non-obvious choice. Newest last.
 - Simulator note: champion prediction = base formula + small noise (not 0.9×target, which biased
   baseline MAE to ~13 and masked concept-shift ratios); daily-only seasonality so the
   no-input-drift control halves are genuinely comparable.
+
+## ADR-009 — Challengers: HAT online model + LightGBM temporal holdout (Phase 5)
+- River 0.27 online trees use ``seed=`` (not ``random_state=``) and expose ``predict_one``/``learn_one``;
+  no ``SGDRegressor`` (use ``LinearRegression`` if a linear challenger is ever needed — not used).
+  Verified prequentially: HAT MAE 0.002 on the last 100 rows after a concept flip.
+- LightGBM 4.7.0 installed and smoke-tested; promoted to main deps (the `[ml]` extra is retired —
+  every optional dep has now been API-verified in its phase).
+- Honest evaluation: River = test-then-train rolling window vs champion on the *same* recent rows;
+  LightGBM = train first 80%, judged on the final 20% temporal holdout (in-sample flagged when window <100).
+- A challenger result needs ≥100 labeled rows and a ≥5% relative margin on the primary metric to
+  count as "beats champion". Promotion is explicit-only and persists the challenger artifact (joblib)
+  recorded on the snapshot; it never loads user-supplied artifacts.

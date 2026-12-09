@@ -192,6 +192,25 @@ class StreamEvent(Base):
     )
 
 
+class ChallengerSnapshot(Base):
+    __tablename__ = "challenger_snapshots"
+    __table_args__ = (Index("ix_challenger_snapshots_project_created", "project_id", "created_at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    project_id: Mapped[int] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    challenger_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    rolling_metric: Mapped[float | None] = mapped_column(Float, nullable=True)
+    vs_champion_delta: Mapped[float | None] = mapped_column(Float, nullable=True)
+    n_labeled: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    metrics: Mapped[dict[str, Any]] = mapped_column(JSONType, nullable=False, default=dict)
+    artifact_path: Mapped[str | None] = mapped_column(String(1024), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
 class PerformanceSnapshot(Base):
     __tablename__ = "performance_snapshots"
     __table_args__ = (Index("ix_perf_snapshots_project_created", "project_id", "created_at"),)

@@ -34,6 +34,21 @@ def make_binary_error_detector(name: str = "ddm") -> Any:
     return cast(Any, constructors[key]())
 
 
+def make_online_model(task_type: str = "regression") -> Any:
+    """Hoeffding adaptive tree (river 0.27: ``seed=``, no ``random_state``).
+
+    Grace period 50 so the challenger starts splitting early on modest labeled
+    windows; the adaptive tree itself handles concept changes internally.
+    """
+    if task_type == "regression":
+        from river.tree import HoeffdingAdaptiveTreeRegressor
+
+        return HoeffdingAdaptiveTreeRegressor(seed=42, grace_period=50)
+    from river.tree import HoeffdingAdaptiveTreeClassifier
+
+    return HoeffdingAdaptiveTreeClassifier(seed=42, grace_period=50)
+
+
 def drift_detected(detector: Any) -> bool:
     return bool(getattr(detector, "drift_detected", False))
 

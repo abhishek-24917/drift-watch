@@ -31,14 +31,12 @@ dependencies = [
     "scikit-learn==1.9.1",
     "evidently==0.7.23",
     "river==0.27.0",
+    "lightgbm==4.7.0",
 ]
 
 [project.optional-dependencies]
-# Installed from Phase 1 (Evidently cross-check) / Phase 2 (sklearn) / Phase 4 (River) / Phase 5 (LightGBM)
-# onward, after inspecting the installed APIs — see app/adapters/.
-ml = [
-    "lightgbm==4.7.0",
-]
+# River (Phase 4) and LightGBM (Phase 5) were API-verified by running them and
+# promoted to main dependencies; see docs/decisions.md ADR-008/009.
 dev = [
     "pytest==9.2.0",
     "pytest-cov==6.2.1",
