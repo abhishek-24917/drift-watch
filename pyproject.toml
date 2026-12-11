@@ -40,6 +40,7 @@ dependencies = [
     "plotly==5.24.1",
     "jinja2==3.1.6",
     "scikit-learn==1.9.1",
+    "httpx==0.29.0",
 ]
 
 [project.optional-dependencies]
@@ -53,7 +54,6 @@ all = ["river==0.27.0", "evidently==0.7.23", "lightgbm==4.7.0"]
 dev = [
     "pytest==9.2.0",
     "pytest-cov==6.2.1",
-    "httpx==0.29.0",
     "ruff==0.17.6",
     "mypy==2.4.1",
 ]
@@ -63,8 +63,11 @@ Homepage = "https://abhishek-24917.github.io/drift-watch/"
 Repository = "https://github.com/abhishek-24917/drift-watch"
 Issues = "https://github.com/abhishek-24917/drift-watch/issues"
 
+[project.scripts]
+modeldriftwatch = "client.cli:main"
+
 [tool.hatch.build.targets.wheel]
-packages = ["app"]
+packages = ["app", "client"]
 
 [tool.ruff]
 line-length = 100
