@@ -7,6 +7,10 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
     services:
       postgres:
         image: postgres:16-alpine
@@ -23,19 +27,19 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python-version }}
           cache: pip
-      - name: Install (core + dev)
+      - name: Install (core + all extras + dev)
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[dev]"
+          pip install -e ".[dev,all]"
       - name: Ruff
         run: |
-          ruff check app tests
-          ruff format --check app tests
+          ruff check .
+          ruff format --check app tests client examples
       - name: Mypy
         run: mypy app
-      - name: Pytest (coverage gate in Phase 1+; Phase 0 measures only)
+      - name: Pytest (coverage gate 85%)
         env:
           DRIFTWATCH_DATABASE_URL: postgresql+psycopg://driftwatch:driftwatch@localhost:5432/driftwatch
         run: pytest --cov=app --cov-report=term-missing
@@ -45,3 +49,36 @@ jobs:
         run: |
           alembic upgrade head
           python -c "import urllib.request,sys; print(urllib.request.urlopen('http://127.0.0.1:1/health').status)" || true
+
+  base-install:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install (base only, no optional extras)
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+          pip install pytest==9.2.0
+      - name: Optional libraries are absent
+        run: |
+          python - <<'PY'
+          import importlib.util
+          for lib in ("river", "evidently", "lightgbm"):
+              assert importlib.util.find_spec(lib) is None, lib
+          print("base install clean")
+          PY
+      - name: Core flow works without extras
+        run: pytest tests/unit/test_optional_deps.py -q
+
+  docker-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Docker image
+        run: docker build -t modeldriftwatch:ci .
+      - name: Report image size
+        run: docker images modeldriftwatch:ci --format '{{.Repository}}:{{.Tag}} {{.Size}}'
