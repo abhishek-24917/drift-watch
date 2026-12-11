@@ -110,3 +110,8 @@ One short entry per non-obvious choice. Newest last.
 - **Context:** Pipeline integration needs a small client + CLI. Typer is available transitively via evidently, but a base install should not depend on it.
 - **Decision:** `client/` package depends only on httpx (pinned in core dependencies, since the SDK must work on a base install). CLI built on stdlib argparse for zero extra dependencies; canonical entry point `modeldriftwatch` (`[project.scripts] -> client.cli:main`).
 - **Consequence:** `pip install modeldriftwatch` gives a working SDK+CLI; no framework lock-in. If the CLI grows beyond ~8 commands, revisit Typer with a new ADR.
+
+## ADR-014 — Conditional scipy pin for Python 3.11 (2026-12-11)
+- **Context:** CI 3.11 leg failed at Install: `scipy==1.18.1` requires Python ≥3.12 (PyPI `requires_python` verified; all other pinned deps verified ≥3.11-compatible, incl. cp311 wheels for the fallback).
+- **Decision:** Environment-marker split — `scipy==1.18.1` on ≥3.12, `scipy==1.17.1` (newest 3.11-compatible, verified via PyPI metadata) below 3.12. Keeps the documented `>=3.11` support (ADR-001) instead of dropping 3.11 from the matrix.
+- **Consequence:** 3.11 runs one scipy minor behind; revisit when a 3.11-compatible newer scipy exists or 3.11 support is dropped.
