@@ -71,3 +71,17 @@ def test_comparison_insufficient_labels() -> None:
     )
     assert result["status"] == "insufficient_labels"
     assert "cannot be assessed" in result["reason"]
+
+
+def test_binary_metrics_accept_string_labels() -> None:
+    # Regression (Elec2 case study): CSV-submitted 0/1 labels are strings and
+    # sklearn's pos_label=1 raised ValueError before normalization.
+    from app.services.performance.metrics import compute_metrics
+
+    metrics = compute_metrics(
+        ["0", "1", "1", "0", "1"],
+        ["0", "1", "0", "0", "1"],
+        task_type="binary",
+    )
+    assert metrics["accuracy"] == pytest.approx(0.8)
+    assert metrics["f1"] is not None
