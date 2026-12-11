@@ -1,4 +1,4 @@
-// Thin API client for the DriftWatch backend (error-envelope aware).
+// Thin API client for the ModelDriftWatch backend (error-envelope aware).
 
 export function getApiKey() {
   return localStorage.getItem("driftwatch_api_key") || "";

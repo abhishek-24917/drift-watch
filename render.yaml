@@ -8,7 +8,7 @@
 #   the Postgres plan (and/or attach a paid persistent disk) — see README "Deployment".
 services:
   - type: web
-    name: driftwatch
+    name: modeldriftwatch
     runtime: docker
     plan: free
     dockerfilePath: ./Dockerfile
@@ -20,10 +20,10 @@ services:
         value: "true"
       - key: DRIFTWATCH_DATABASE_URL
         fromDatabase:
-          name: driftwatch-db
+          name: modeldriftwatch-db
           property: connectionString
 databases:
-  - name: driftwatch-db
+  - name: modeldriftwatch-db
     databaseName: driftwatch
     user: driftwatch
     plan: free

@@ -10,7 +10,7 @@ not a Shapley value).
 
 Persistence uses joblib on server-generated paths only, loaded by this module;
 the public demo never accepts model-file uploads (``ALLOW_MODEL_UPLOAD``), so
-these artifacts are always produced by DriftWatch itself.
+these artifacts are always produced by ModelDriftWatch itself.
 """
 
 from dataclasses import dataclass

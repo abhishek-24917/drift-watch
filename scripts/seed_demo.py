@@ -158,7 +158,7 @@ def run_seed(force: bool = False) -> int:
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Seed the DriftWatch public demo")
+    parser = argparse.ArgumentParser(description="Seed the ModelDriftWatch public demo")
     parser.add_argument(
         "--if-needed", action="store_true", help="default boot-hook behavior (same as default)"
     )

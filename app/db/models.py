@@ -33,7 +33,7 @@ JSONType = JSON().with_variant(JSONB, "postgresql")
 
 
 class Base(DeclarativeBase):
-    """Declarative base for all DriftWatch tables."""
+    """Declarative base for all ModelDriftWatch tables."""
 
 
 class Project(Base):

@@ -23,7 +23,7 @@ def client(tmp_path) -> Iterator[TestClient]:  # type: ignore[no-untyped-def]
 def test_spa_shell_served(client: TestClient) -> None:
     resp = client.get("/")
     assert resp.status_code == 200
-    assert "DriftWatch" in resp.text
+    assert "ModelDriftWatch" in resp.text
     assert 'type="module"' in resp.text
     assert "plotly" in resp.text.lower()
 

@@ -1,4 +1,4 @@
-# DriftWatch — see README.md for Windows/PowerShell equivalents.
+# ModelDriftWatch — see README.md for Windows/PowerShell equivalents.
 .PHONY: up down test lint typecheck seed benchmark migrate
 
 up:        ## docker compose up (app + Postgres)
