@@ -16,11 +16,9 @@ report builder degrades to `"available": false` for the Evidently appendix.
 
 ## Measured footprint (2026-12-11, honest limits)
 
-- **Docker image size: NOT MEASURED — TODO.** Docker is not installed on the
-  development machine used for these phases, so `docker build .` could not be
-  run. Measure with:
-  `docker build -t modeldriftwatch . && docker images modeldriftwatch`
-  and fill the number here. CI gain: the Docker job in Phase 7 builds the image.
+- **Docker image size: 1.53 GB** — measured by the CI `docker-build` job on
+  run 48779538521 (`docker images modeldriftwatch:ci`), the `.[all]` image.
+  Re-measure locally with `docker build -t modeldriftwatch . && docker images modeldriftwatch`.
 - **Idle RAM (local proxy, not Docker): ~215 MB working set** for the uvicorn
   process tree (base install, SQLite, `/health` only, Python 3.13.7, Windows).
   Measured by launching uvicorn from a base-only venv, waiting for `/health`,
@@ -30,10 +28,11 @@ report builder degrades to `"available": false` for the Evidently appendix.
   `python scripts/seed_demo.py` then upload a batch while watching RSS.
 
 **Does it fit a 512 MB free tier?** Plausibly at idle for the core service
-(~215 MB local idle proxy leaves headroom), but this is **not verified** for
-the Docker image or under load — do not quote it as a measured fact until the
-Docker build and a loaded run are measured. The optional libraries are imported
-lazily, so idle RSS does not include river/evidently/lightgbm.
+(~215 MB local idle proxy leaves headroom; the 1.53 GB image size is disk, not
+RAM), but RAM under load in Docker is **not verified** — do not quote a fit as
+a measured fact until a loaded run is measured (issue #11). The optional
+libraries are imported lazily, so idle RSS does not include
+river/evidently/lightgbm.
 
 ## Durable demo: escaping the 30-day Postgres expiry
 
