@@ -6,8 +6,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.api.helpers import get_project_or_404
+from app.config import Settings
 from app.db.models import Alert, DriftRun, Recommendation
-from app.deps import get_db, require_api_key
+from app.deps import get_app_settings, get_db, require_api_key
 from app.schemas.recommendations import AlertOut, RecommendationOut
 from app.services.recommend.engine import evaluate_and_persist
 
@@ -49,12 +50,16 @@ def recommendation_history(
     status_code=201,
     dependencies=[Depends(require_api_key)],
 )
-def evaluate_latest(project_id: int, db: Annotated[Session, Depends(get_db)]) -> Recommendation:
+def evaluate_latest(
+    project_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+) -> Recommendation:
     project = get_project_or_404(db, project_id)
     run = db.query(DriftRun).filter_by(project_id=project_id).order_by(DriftRun.id.desc()).first()
     if run is None:
         raise HTTPException(status_code=404, detail="No drift runs to evaluate yet.")
-    return evaluate_and_persist(db, project, run)
+    return evaluate_and_persist(db, project, run, settings=settings)
 
 
 @router.get("/alerts", response_model=list[AlertOut])

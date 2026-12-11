@@ -1,0 +1,150 @@
+"""Webhook alerts: escalation gate, HMAC signing, retries, cooldown (mocked sender)."""
+
+import hashlib
+import hmac
+import json
+
+import pytest
+from app.config import Settings
+from app.db.models import Alert, Base, Project
+from app.db.models import Recommendation as RecommendationRow
+from app.services.alerts.webhook import (
+    build_payload,
+    dispatch_webhook,
+    is_escalation,
+    sign_body,
+)
+
+
+def test_escalation_matrix() -> None:
+    assert is_escalation(None, "RETRAIN") is True
+    assert is_escalation("NO_ACTION", "INVESTIGATE") is True
+    assert is_escalation("INVESTIGATE", "RETRAIN") is True
+    assert is_escalation("RETRAIN", "INVESTIGATE") is False  # de-escalation
+    assert is_escalation("INVESTIGATE", "INVESTIGATE") is False  # same state
+    assert is_escalation("NO_ACTION", "COLLECT_LABELS") is False
+    assert is_escalation("NO_ACTION", "NO_ACTION") is False
+
+
+def test_payload_is_slack_compatible_and_signed() -> None:
+    project = Project(id=7, name="churn", task_type="binary")
+    rec = RecommendationRow(
+        id=3,
+        project_id=7,
+        action="RETRAIN",
+        severity="CRITICAL",
+        confidence=0.9,
+        summary="accuracy dropped",
+        evidence=["mae up"],
+    )
+    payload = build_payload(project, rec)
+    assert "text" in payload and "churn" in payload["text"] and "RETRAIN" in payload["text"]
+    body = json.dumps(payload).encode()
+    expected = "sha256=" + hmac.new(b"s3cret", body, hashlib.sha256).hexdigest()
+    assert sign_body(body, "s3cret") == expected
+
+
+@pytest.fixture()
+def db_session(tmp_path) -> object:  # type: ignore[no-untyped-def]
+    from app.db.session import make_engine, make_session_factory
+
+    engine = make_engine(Settings(database_url=f"sqlite:///{tmp_path / 'w.db'}"))
+    Base.metadata.create_all(engine)
+    factory = make_session_factory(engine)
+    session = factory()
+    yield session
+    session.close()
+    engine.dispose()
+
+
+def _settings(**overrides: object) -> Settings:
+    base: dict[str, object] = {
+        "webhook_url": "https://hooks.example.test/alert",
+        "webhook_signing_secret": "s3cret",
+        "webhook_cooldown_seconds": 3600,
+        "webhook_timeout_seconds": 1.0,
+        "webhook_max_retries": 3,
+        "webhook_retry_backoff_seconds": 0,
+    }
+    base.update(overrides)
+    return Settings(**base)  # type: ignore[arg-type]
+
+
+def _project_and_rec(
+    session, action: str = "RETRAIN", name: str = "p1"
+) -> tuple[Project, RecommendationRow]:  # type: ignore[no-untyped-def]
+    project = Project(name=name, task_type="regression")
+    session.add(project)
+    session.flush()
+    rec = RecommendationRow(
+        project_id=project.id,
+        action=action,
+        severity="CRITICAL",
+        confidence=0.8,
+        summary="bad",
+        evidence=[],
+    )
+    session.add(rec)
+    session.commit()
+    session.refresh(rec)
+    return project, rec
+
+
+def test_dispatch_sends_signed_payload_and_persists(db_session, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    calls: list[tuple[bytes, dict[str, str]]] = []
+
+    def fake_send(url: str, body: bytes, headers: dict[str, str], timeout: float) -> int:
+        calls.append((body, headers))
+        return 200
+
+    monkeypatch.setattr("app.services.alerts.webhook._send_once", fake_send)
+    project, rec = _project_and_rec(db_session)
+    event = dispatch_webhook(db_session, _settings(), project, rec, "NO_ACTION")
+    assert event is not None and event.status == "sent" and event.attempts == 1
+    body, headers = calls[0]
+    assert headers["X-ModelDriftWatch-Signature"] == sign_body(body, "s3cret")
+    assert json.loads(body)["action"] == "RETRAIN"
+
+
+def test_dispatch_suppressed_inside_cooldown(db_session, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    calls = {"n": 0}
+
+    def fake_send(url: str, body: bytes, headers: dict[str, str], timeout: float) -> int:
+        calls["n"] += 1
+        return 200
+
+    monkeypatch.setattr("app.services.alerts.webhook._send_once", fake_send)
+    project, rec = _project_and_rec(db_session)
+    first = dispatch_webhook(db_session, _settings(), project, rec, "NO_ACTION")
+    assert first is not None and first.status == "sent"
+    # Same action+severity again inside the cooldown window -> suppressed, no re-send.
+    second = dispatch_webhook(db_session, _settings(), project, rec, "INVESTIGATE")
+    third = dispatch_webhook(db_session, _settings(), project, rec, "NO_ACTION")
+    assert second is not None and second.status == "suppressed"
+    assert third is not None and third.status == "suppressed"
+    assert calls["n"] == 1
+    suppressed = db_session.query(Alert).filter_by(status="suppressed").all()
+    assert len(suppressed) == 2
+
+
+def test_dispatch_retries_then_persists_failure(db_session, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    attempts = {"n": 0}
+
+    def flaky(url: str, body: bytes, headers: dict[str, str], timeout: float) -> int:
+        attempts["n"] += 1
+        raise RuntimeError("connection reset")
+
+    monkeypatch.setattr("app.services.alerts.webhook._send_once", flaky)
+    project, rec = _project_and_rec(db_session)
+    event = dispatch_webhook(db_session, _settings(webhook_max_retries=3), project, rec, None)
+    assert event is not None and event.status == "failed" and event.attempts == 3
+    assert attempts["n"] == 3
+    assert "connection reset" in (event.last_error or "")
+
+
+def test_dispatch_noop_without_escalation_or_url(db_session) -> None:  # type: ignore[no-untyped-def]
+    project, rec = _project_and_rec(db_session, action="MONITOR")
+    assert dispatch_webhook(db_session, _settings(), project, rec, "NO_ACTION") is None
+    assert db_session.query(Alert).filter_by(channel="webhook").count() == 0
+    project2, rec2 = _project_and_rec(db_session, name="p2")
+    assert dispatch_webhook(db_session, _settings(webhook_url=""), project2, rec2, None) is None

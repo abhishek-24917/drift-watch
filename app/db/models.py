@@ -230,6 +230,17 @@ class Alert(Base):
     level: Mapped[str] = mapped_column(String(32), nullable=False)
     message: Mapped[str] = mapped_column(Text, nullable=False)
     acknowledged: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # Webhook delivery events (migration 0008): internal alerts keep defaults.
+    channel: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="internal", server_default="internal"
+    )
+    status: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="recorded", server_default="recorded"
+    )
+    dedupe_key: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    payload: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

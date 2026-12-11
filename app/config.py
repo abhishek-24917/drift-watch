@@ -64,6 +64,17 @@ class Settings(BaseSettings):
     cors_origins: str = "*"
     report_scheduler_enabled: bool = False
     report_interval_seconds: int = 3600
+    # Webhook alerts on recommendation escalation (services/alerts/webhook.py).
+    webhook_url: str = Field(
+        default="", description="POST target for escalation webhooks; empty disables."
+    )
+    webhook_signing_secret: str = Field(
+        default="", description="HMAC-SHA256 secret for X-ModelDriftWatch-Signature header."
+    )
+    webhook_cooldown_seconds: int = 3600
+    webhook_timeout_seconds: float = 5.0
+    webhook_max_retries: int = 3
+    webhook_retry_backoff_seconds: float = 1.0
 
     @computed_field  # type: ignore[prop-decorator]
     @property
