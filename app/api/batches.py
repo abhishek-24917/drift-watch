@@ -211,7 +211,7 @@ async def upload_batch(
 
         project_row = db.get(Project, project_id)
         if project_row is not None:
-            evaluate_and_persist(db, project_row, run)
+            evaluate_and_persist(db, project_row, run, settings=settings)
     except Exception:
         import logging
 

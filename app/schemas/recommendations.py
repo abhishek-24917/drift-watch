@@ -1,6 +1,7 @@
 """Recommendation + alert schemas."""
 
 from datetime import datetime
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
@@ -31,4 +32,10 @@ class AlertOut(BaseModel):
     level: str
     message: str
     acknowledged: bool
+    channel: str = "internal"
+    status: str = "recorded"
+    dedupe_key: str | None = None
+    attempts: int = 0
+    last_error: str | None = None
+    payload: dict[str, Any] | None = None
     created_at: datetime

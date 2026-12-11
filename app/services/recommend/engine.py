@@ -161,8 +161,23 @@ def build_inputs(db: Session, project: Project, run: DriftRun) -> Recommendation
     )
 
 
-def evaluate_and_persist(db: Session, project: Project, run: DriftRun) -> RecommendationRow:
+def evaluate_and_persist(
+    db: Session,
+    project: Project,
+    run: DriftRun,
+    settings: Any = None,
+) -> RecommendationRow:
     """Evaluate rules for a drift run, persist recommendation (+ alert when warranted)."""
+    from app.config import Settings, get_settings
+
+    resolved: Settings = settings if isinstance(settings, Settings) else get_settings()
+    previous = (
+        db.query(RecommendationRow)
+        .filter_by(project_id=project.id)
+        .order_by(RecommendationRow.id.desc())
+        .first()
+    )
+    previous_action = previous.action if previous is not None else None
     inputs = build_inputs(db, project, run)
     rec = evaluate(inputs)
     row = RecommendationRow(
@@ -190,4 +205,12 @@ def evaluate_and_persist(db: Session, project: Project, run: DriftRun) -> Recomm
         )
     db.commit()
     db.refresh(row)
+    # Webhook escalation alert: delivery failure must never fail this write.
+    if resolved.webhook_url:
+        try:
+            from app.services.alerts.webhook import dispatch_webhook
+
+            dispatch_webhook(db, resolved, project, row, previous_action)
+        except Exception:
+            logger.exception("webhook dispatch failed for recommendation %s", row.id)
     return row
