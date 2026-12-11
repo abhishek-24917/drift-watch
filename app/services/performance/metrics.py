@@ -86,6 +86,39 @@ def _classification_metrics(
     return out
 
 
+def _normalize_class_labels(yt: np.ndarray, yp: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Cast integral string labels ('0'/'1', '0.0'/'1.0') to int on both sides.
+
+    CSV-submitted binary labels arrive as strings; sklearn's default
+    ``pos_label=1`` then raises ValueError (found via the Elec2 case study).
+    Non-numeric labels are returned unchanged.
+    """
+
+    def _as_int(values: np.ndarray) -> np.ndarray | None:
+        out: list[int] = []
+        for value in values.tolist():
+            if isinstance(value, (bool, int, np.integer)) or (
+                isinstance(value, float) and float(value).is_integer()
+            ):
+                out.append(int(value))
+            elif isinstance(value, str):
+                try:
+                    out.append(int(float(value)) if float(value).is_integer() else -1)
+                except ValueError:
+                    return None
+                if not float(value).is_integer():
+                    return None
+            else:
+                return None
+        return np.array(out, dtype=int)
+
+    yt_int = _as_int(yt)
+    yp_int = _as_int(yp)
+    if yt_int is not None and yp_int is not None:
+        return yt_int, yp_int
+    return yt, yp
+
+
 def compute_metrics(
     y_true: Any,
     y_pred: Any,
@@ -103,6 +136,8 @@ def compute_metrics(
     if task_type == "regression":
         return _regression_metrics(yt.astype(float), yp.astype(float))
     multiclass = task_type == "multiclass" or len(np.unique(yt)) > 2
+    if not multiclass:
+        yt, yp = _normalize_class_labels(yt, yp)
     return _classification_metrics(yt, yp, proba, multiclass=multiclass)
 
 
