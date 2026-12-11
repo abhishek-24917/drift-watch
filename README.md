@@ -1,6 +1,6 @@
 # ModelDriftWatch
 
-[![CI](https://github.com/abhishek-24917/drift-watch/actions/workflows/ci.yml/badge.svg)](https://github.com/abhishek-24917/drift-watch/actions/workflows/ci.yml)
+[![CI](https://github.com/abhishek-24917/modeldriftwatch/actions/workflows/ci.yml/badge.svg)](https://github.com/abhishek-24917/modeldriftwatch/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 ML monitoring that keeps four signals separate — **data drift**, **prediction
