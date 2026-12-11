@@ -3,7 +3,7 @@
 All notable changes are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow SemVer.
 
-## [Unreleased — tag-ready for v0.2.0]
+## [0.2.0] — 2026-12-11
 
 ### Added
 - Client SDK (`client/`, httpx-only) and `modeldriftwatch` CLI (argparse):
