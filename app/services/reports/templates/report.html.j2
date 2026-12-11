@@ -112,9 +112,9 @@
 
 <h2>Appendix A — Evidently cross-check</h2>
 {% if report.evidently_appendix.available %}
-<p>Library: {{ report.evidently_appendix.library }}. Max |Δp| vs DriftWatch:
+<p>Library: {{ report.evidently_appendix.library }}. Max |Δp| vs ModelDriftWatch:
 {{ report.evidently_appendix.max_abs_p_value_difference }}</p>
-<table><tr><th>Feature</th><th>DriftWatch KS p</th><th>Evidently KS p</th></tr>
+<table><tr><th>Feature</th><th>ModelDriftWatch KS p</th><th>Evidently KS p</th></tr>
 {% for feat, vals in report.evidently_appendix.per_feature.items() %}
 <tr><td>{{ feat }}</td><td>{{ vals.driftwatch }}</td><td>{{ vals.evidently }}</td></tr>
 {% endfor %}</table>

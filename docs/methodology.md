@@ -1,4 +1,4 @@
-# DriftWatch Methodology
+# ModelDriftWatch Methodology
 
 > Status key: ✅ implemented (Phase 1) · 🚧 planned in a later phase (specified here so
 > later phases implement exactly this). Every number the UI shows must be traceable to

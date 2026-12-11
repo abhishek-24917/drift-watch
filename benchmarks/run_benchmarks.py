@@ -248,7 +248,7 @@ def run_benchmarks(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="DriftWatch detector benchmarks")
+    parser = argparse.ArgumentParser(description="ModelDriftWatch detector benchmarks")
     parser.add_argument("--seeds", type=int, default=5, help="number of seeds (0..n-1)")
     parser.add_argument("--rows", type=int, default=2000)
     parser.add_argument("--out", default="benchmarks/results")

@@ -89,9 +89,14 @@ One short entry per non-obvious choice. Newest last.
   demo on every boot when its reference file is missing (`scripts/seed_demo.py --if-needed`, run by the
   Docker CMD after migrations). Durable data requires a paid Postgres/disk — documented in README/render.yaml.
 - **Model artifacts are never loaded** (stronger than subprocess isolation): uploads are stored only,
-  gated by `ALLOW_MODEL_UPLOAD=false` by default. Promoted challenger artifacts are DriftWatch-generated.
+  gated by `ALLOW_MODEL_UPLOAD=false` by default. Promoted challenger artifacts are ModelDriftWatch-generated.
 - **Load check (100k×52 Parquet, local SQLite):** reference registration 60.8s → 10.6s and batch analysis
   17.5s → 11.2s after (a) deterministic ≤20k subsamples for RandomForest importance and IsolationForest
   training (both documented in-method), and (b) vectorized bulk prediction inserts. Pure drift comparison
   alone measured 4.6s earlier; the remainder is parsing, Parquet IO, DB writes, and recommendation.
 - Security headers: `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`.
+
+## ADR-011 — Rename DriftWatch → ModelDriftWatch (2026-12-11)
+- **Context:** "DriftWatch" collides with existing projects (PyPI package, Rust crate, other GitHub repos). The brief left `<NEW_NAME>` unfilled; the owner chose ModelDriftWatch after collision checks (2026-12-11: PyPI `modeldriftwatch` → 404/free, GitHub name search → 0 results; rejected driftlens/driftguard etc. as taken).
+- **Decision:** Rename user-facing name everywhere (README title, UI strings, FastAPI title, report template, docs, pyproject `name = "modeldriftwatch"`, Render service/DB names, Compose project name). Keep the Python package directory `app`, the `DRIFTWATCH_` env prefix, DB-internal user/db names, and localStorage keys unchanged for backward compatibility — renaming those would break existing deployments for no user benefit.
+- **Manual steps for the owner** (not done by the agent): rename the GitHub repo drift-watch → modeldriftwatch in Settings → General → Rename (GitHub redirects old URLs, but update `Homepage` in pyproject/README badges and any Render service links afterwards); optionally rename the Render service/database there too; update the GitHub Pages source if the old repo name is referenced elsewhere.

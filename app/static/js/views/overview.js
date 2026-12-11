@@ -33,7 +33,7 @@ export async function renderOverview(root, pid) {
   try {
     const projects = await api.listProjects();
     root.replaceChildren();
-    root.append(el("h1", {}, pid ? "Project overview" : "DriftWatch overview"));
+    root.append(el("h1", {}, pid ? "Project overview" : "ModelDriftWatch overview"));
     root.append(
       el("p", { class: "muted" }, [
         "Four separate signals — ",

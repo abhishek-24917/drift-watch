@@ -89,7 +89,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
 
     app = FastAPI(
-        title="DriftWatch",
+        title="ModelDriftWatch",
         version=__version__,
         description=(
             "ML monitoring: data drift, prediction drift, concept-drift signals, and "

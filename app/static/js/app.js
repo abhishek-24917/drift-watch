@@ -1,4 +1,4 @@
-// DriftWatch SPA router (hash-based, no framework, no build step).
+// ModelDriftWatch SPA router (hash-based, no framework, no build step).
 
 import { renderOverview } from "./views/overview.js";
 import { renderWizard } from "./views/wizard.js";

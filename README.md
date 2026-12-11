@@ -1,4 +1,4 @@
-# DriftWatch
+# ModelDriftWatch
 
 Production-style ML monitoring that detects **data drift**, **prediction drift**,
 **concept-drift signals**, and **measured performance degradation** — then recommends
@@ -6,7 +6,7 @@ an explainable action (`NO_ACTION`, `MONITOR`, `INVESTIGATE`, `COLLECT_LABELS`,
 `RETRAIN`) with severity, confidence, evidence, and *why-not* notes.
 
 **Core principle:** data drift ≠ accuracy loss, and accuracy can drop with no visible
-input drift. DriftWatch shows four separate signals and never claims degradation
+input drift. ModelDriftWatch shows four separate signals and never claims degradation
 without labels. Statistics are implemented in NumPy/SciPy (KS, PSI, chi-square,
 BH correction, effect-size gating, bootstrap CIs) and cross-checked against
 SciPy/Evidently; River provides streaming (ADWIN/DDM) and online challengers.
@@ -66,7 +66,7 @@ python -m pytest                                    # full suite (SQLite in test
 Loading `joblib`/`pickle` artifacts **executes arbitrary code**. Therefore
 `DRIFTWATCH_ALLOW_MODEL_UPLOAD` defaults to `false` (and must stay `false` on any
 public deployment): artifacts are stored under server-generated names and **never
-loaded or executed** by DriftWatch. The supported default is model-less mode
+loaded or executed** by ModelDriftWatch. The supported default is model-less mode
 (data carries its own predictions). Write endpoints require `X-API-Key` when
 `DRIFTWATCH_API_KEY` is configured; uploads are size/row/column capped, extension
 allowlisted (CSV/Parquet), stored under server-generated filenames, and served with
@@ -103,7 +103,7 @@ Full table in `docs/methodology.md`.
 
 **Abhishek Jha** — [github.com/abhishek-24917](https://github.com/abhishek-24917)
 
-DriftWatch was designed and built as a portfolio project demonstrating statistics,
+ModelDriftWatch was designed and built as a portfolio project demonstrating statistics,
 streaming ML, and production ML engineering. Licensed under the MIT License
 (see `LICENSE`).
 

@@ -207,7 +207,7 @@ def build_report_payload(db: Session, project: Project, run: DriftRun) -> dict[s
     )
 
     payload: dict[str, Any] = {
-        "title": f"DriftWatch monitoring report — {project.name}",
+        "title": f"ModelDriftWatch monitoring report — {project.name}",
         "generated_at": datetime.now(UTC).isoformat(),
         "project": {"id": project.id, "name": project.name, "task_type": project.task_type},
         "drift_run": {
@@ -303,7 +303,7 @@ def build_report_payload(db: Session, project: Project, run: DriftRun) -> dict[s
                 "batch_content_hash": batch.content_hash if batch else None,
             },
             "batch_rows": int(batch.row_count) if batch else None,
-            "seed_note": "All randomness in DriftWatch components is seeded and recorded where applicable.",
+            "seed_note": "All randomness in ModelDriftWatch components is seeded and recorded where applicable.",
         },
     }
     if reference_row is not None and batch is not None:
