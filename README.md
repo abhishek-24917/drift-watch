@@ -1,28 +1,46 @@
 # ModelDriftWatch
 
-Production-style ML monitoring that detects **data drift**, **prediction drift**,
-**concept-drift signals**, and **measured performance degradation** — then recommends
-an explainable action (`NO_ACTION`, `MONITOR`, `INVESTIGATE`, `COLLECT_LABELS`,
-`RETRAIN`) with severity, confidence, evidence, and *why-not* notes.
+[![CI](https://github.com/abhishek-24917/drift-watch/actions/workflows/ci.yml/badge.svg)](https://github.com/abhishek-24917/drift-watch/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Core principle:** data drift ≠ accuracy loss, and accuracy can drop with no visible
-input drift. ModelDriftWatch shows four separate signals and never claims degradation
-without labels. Statistics are implemented in NumPy/SciPy (KS, PSI, chi-square,
-BH correction, effect-size gating, bootstrap CIs) and cross-checked against
-SciPy/Evidently; River provides streaming (ADWIN/DDM) and online challengers.
+ML monitoring that keeps four signals separate — **data drift**, **prediction
+drift**, **concept-drift signals**, and **measured performance degradation** —
+and turns them into an explainable recommendation
+(`NO_ACTION` / `MONITOR` / `INVESTIGATE` / `COLLECT_LABELS` / `RETRAIN`).
 
-```mermaid
-flowchart LR
-    UI[Frontend<br/>vanilla JS + Plotly] -- REST + SSE --> API[FastAPI /api/v1]
-    API --> SVC[Services layer<br/>drift · streaming · performance<br/>challengers · recommend · reports]
-    SVC --> DB[(PostgreSQL<br/>metadata + JSON stats)]
-    SVC --> VOL[Parquet volume<br/>uploads / artifacts / reports]
-    SVC --> ADAPT[Adapters<br/>river · evidently]
-    ADAPT --> RIVER[River ADWIN/DDM<br/>online trees]
-    ADAPT --> EV[Evidently<br/>cross-check + appendix]
-```
+## Why this exists
 
-## Quickstart
+**Drift ≠ degradation.** Inputs can shift while accuracy holds; accuracy can
+collapse while inputs look stable (the input→target relationship changed).
+Tools that show one "drift score" cannot tell those apart. ModelDriftWatch
+therefore reports four signals — (1) data drift vs a reference window,
+(2) prediction drift, run separately on the model's outputs, (3) concept
+signals from error-stream detectors (ADWIN/DDM), and (4) measured performance
+from delayed labels, with bootstrap CIs — and it **never claims degradation
+without labels**. Statistics are implemented in NumPy/SciPy (KS, PSI,
+chi-square, Benjamini–Hochberg correction, effect-size gating, bootstrap CIs)
+and cross-checked against Evidently; River provides streaming detectors and
+online challengers.
+
+## Screenshots
+
+![Project overview — recommendation with four separate signals](docs/screenshots/overview.jpg)
+
+![Drift explorer — feature table, distribution overlay, ECDF, PSI heatmap](docs/screenshots/drift-explorer.jpg)
+
+## Live demo
+
+- Live URL: `<LIVE_URL>` *(placeholder — the owner fills this in after deploying; see `docs/deployment.md` for durable-demo options that avoid the 30-day free-Postgres expiry)*
+- Demo GIF: `<DEMO_GIF>` *(placeholder — regenerate screenshots with `python scripts/screenshots.py` after installing Playwright; nothing is fabricated)*
+
+Try it seeded and locally in 3 minutes:
+
+1. `make up`, open http://localhost:8000, open the seeded `demo-electricity` project.
+2. Drift explorer: the shifted batch's drifted features (PSI, BH-adjusted p, severity).
+3. Performance: submit delayed labels — degradation is *measured*, and only then does the recommendation say `RETRAIN`.
+4. Live stream: run `concept_no_input_drift` (inputs stable, error-ADWIN fires), then `covariate_no_perf_loss` (temperature ADWIN fires, error stream silent).
+
+## Quickstart (3 minutes)
 
 ```bash
 cp .env.example .env
@@ -30,94 +48,168 @@ make up            # Docker: Postgres + app (migrations, demo seed, serve on :80
 open http://localhost:8000
 ```
 
-Local without Docker (Python 3.11+; Docker is the canonical path):
+Without Docker (Python 3.11+; Docker is the canonical path):
 
 ```bash
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -e ".[dev]"
-python -m alembic upgrade head                      # needs DRIFTWATCH_DATABASE_URL (see .env.example)
-python scripts/seed_demo.py                         # optional seeded demo
+pip install -e ".[dev,all]"
+python -m alembic upgrade head        # needs DRIFTWATCH_DATABASE_URL (see .env.example)
+python scripts/seed_demo.py           # optional seeded demo
 uvicorn app.main:app --reload
-python -m pytest                                    # full suite (SQLite in tests; Postgres in CI)
 ```
 
-![Project overview — RETRAIN recommendation with four separate signals](docs/screenshots/overview.jpg)
+Base install (core monitoring only, no river/evidently/lightgbm):
+`pip install modeldriftwatch` — see [extras](#sdk-and-cli).
 
-![Drift explorer — feature table, distribution overlay, ECDF, PSI heatmap](docs/screenshots/drift-explorer.jpg)
+## SDK and CLI
 
-## Live demo
+```python
+from client import ModelDriftWatchClient
 
-- Live URL: `<LIVE_URL>` *(placeholder — fill in after deploying; see `docs/deployment.md` for the durable-demo options that avoid the 30-day free-Postgres expiry)*
-- Demo GIF: `<DEMO_GIF>` *(placeholder — capture with `python scripts/screenshots.py` once Playwright is installed; do not fabricate)*
+client = ModelDriftWatchClient("http://localhost:8000", api_key="...")  # if server sets DRIFTWATCH_API_KEY
+project = client.create_project("churn", task_type="binary")
+client.log_batch(project["id"], reference_df, reference=True)
+result = client.log_batch(project["id"], scored_df)          # drift + prediction drift
+client.submit_labels(project["id"], result["batch_id"], labels_df)  # delayed ground truth
+print(client.get_recommendation(project["id"]))
+```
 
-## Try the demo in 3 minutes
+```bash
+modeldriftwatch create-project churn --task-type binary
+modeldriftwatch upload-reference --project 1 --file reference.csv
+modeldriftwatch log-batch --project 1 --file batch.csv
+modeldriftwatch submit-labels --project 1 --batch-id 7 --file labels.csv
+modeldriftwatch recommendation --project 1
+```
 
-1. Open the app → **New project** (or find the seeded `demo-electricity` project).
-2. **Setup wizard**: upload a reference CSV/Parquet that includes `prediction` (and
-   ideally `target`) columns — model-less mode, no model file needed.
-3. Upload a **second batch** with shifted temperatures → **Drift explorer** shows the
-   drifted feature (PSI, BH-adjusted p, severity) while the overview keeps prediction
-   drift separate.
-4. Submit **delayed labels** (`row_key,label`) for the shifted batch → **Performance**
-   shows bootstrap-CI degradation; the recommendation escalates to `RETRAIN` *because
-   labels proved it* — before labels it correctly says `COLLECT_LABELS`.
-5. **Live stream**: run the `concept_no_input_drift` simulation — inputs look stable,
-   yet error-stream ADWIN fires. Then `covariate_no_perf_loss` — temperature ADWIN
-   fires, error stream stays silent. Drift ≠ degradation, in both directions.
-6. **Reports**: generate the HTML report (print to PDF) with the Evidently appendix.
+Auth: write endpoints require the `X-API-Key` header when the server sets
+`DRIFTWATCH_API_KEY`. The SDK sends it via `api_key=`; the CLI via `--api-key`
+or `MODELDRIFTWATCH_API_KEY`. Full example: `examples/pipeline_integration.py`.
 
-## ⚠️ Security: model upload is off by default
+## Architecture
 
-Loading `joblib`/`pickle` artifacts **executes arbitrary code**. Therefore
-`DRIFTWATCH_ALLOW_MODEL_UPLOAD` defaults to `false` (and must stay `false` on any
-public deployment): artifacts are stored under server-generated names and **never
-loaded or executed** by ModelDriftWatch. The supported default is model-less mode
-(data carries its own predictions). Write endpoints require `X-API-Key` when
-`DRIFTWATCH_API_KEY` is configured; uploads are size/row/column capped, extension
-allowlisted (CSV/Parquet), stored under server-generated filenames, and served with
-`nosniff`/no-frame security headers.
+```mermaid
+flowchart LR
+    UI[Frontend<br/>vanilla JS + Plotly] -- REST + SSE --> API[FastAPI /api/v1]
+    CLI[Client SDK + CLI<br/>httpx] --> API
+    API --> SVC[Services layer<br/>drift · streaming · performance<br/>challengers · recommend · reports · alerts]
+    SVC --> DB[(PostgreSQL / SQLite demo<br/>metadata + JSON stats)]
+    SVC --> VOL[Parquet storage<br/>uploads / artifacts / reports]
+    SVC -. optional .-> ADAPT[Adapters<br/>river · evidently]
+    SVC -. webhook .-> HOOK[External webhook<br/>Slack-compatible JSON]
+```
 
-## Deployment (Render)
+## Features and honest limitations
 
-`render.yaml` is a Blueprint (free web + free Postgres). Verified limits (Dec 2026):
-free web spins down after 15 min idle (512 MB RAM); free Postgres is 1 GB and
-**expires 30 days after creation**; free filesystems are **ephemeral** (uploads
-vanish on restart). Chosen fallback: `DRIFTWATCH_SEED_DEMO=true` re-seeds the demo
-on boot whenever its reference file is missing, so the public demo always returns.
-For durable user data, upgrade Postgres (and/or attach a paid persistent disk).
+Features: dual-gate drift (p-value **and** effect size) with BH correction;
+per-feature + dataset-level verdicts; prediction-drift as a separate run;
+delayed labels with coverage/delay tracking and bootstrap before/after
+comparison; ADWIN/DDM stream monitors + SSE live stream; River + LightGBM
+challengers (explicit promotion only, never automatic); explainable
+recommendation rules with *why-not* notes; HTML/JSON reports; webhook alerts
+on escalation to INVESTIGATE/RETRAIN (HMAC-signed, retried, deduped);
+optional [streaming]/[reports]/[challengers] extras so the core install is light.
 
-`docker-compose.yml` runs the same boot sequence locally: migrate → seed (if
-enabled) → serve.
+Limitations (also tracked in `docs/ROADMAP.md`):
 
-## Benchmarks (measured, `make benchmark`)
+- No performance claims without labels — by design, forever.
+- Stream manager and report scheduler are **single-process** (in-memory); multi-worker deploys would each run their own.
+- Challengers use **numeric features only**.
+- Value-based detectors cannot see missing-value-only breaks (quality checks do); Isolation Forest false-alarms (20% stationary in benchmarks — corroborating signal only).
+- ADWIN trades sensitivity vs false alarms (`delta`); batch KS needs the effect-size gate at large n; PSI depends on bin count.
+- On the Elec2 case study, measured degradation never escalated the recommendation past INVESTIGATE — the RETRAIN rule's threshold was not crossed. Documented in `docs/case-study.md`.
 
-8 scenarios × 5 seeds, scored against ground-truth injections
-(`benchmarks/results/`): ADWIN detects sudden shifts in ~23 rows; error-ADWIN is the
-only detector that fires on concept drift (23 rows, 5/5); batch dual-gate has 0%
-false alarms; Isolation Forest false-alarms 20% of runs (corroborating signal only);
-**all value-based detectors miss missing-value spikes** — quality checks catch those.
-Full table in `docs/methodology.md`.
+## Benchmarks (measured, saved in `benchmarks/results/`)
 
-## Architecture & docs
+8 scenarios × 5 seeds, 2,000 rows, scored against ground-truth injections
+(`make benchmark`; full table and definitions in `docs/methodology.md`):
 
-- `docs/methodology.md` — exact statistical definitions, thresholds, measured results, limitations.
-- `docs/decisions.md` — ADRs (incl. verified River/Evidently API quirks).
-- `docs/architecture.md`, OpenAPI at `/docs` when running.
+| Detector | Detection rate (applicable) | Mean delay (rows, applicable) | False alarms (stationary) |
+| --- | --- | --- | --- |
+| Batch KS+PSI dual-gate | 83.3% | 148 | 0% |
+| ADWIN (temperature) | 83.3% | 96 (median 23) | 0% |
+| Error-stream ADWIN | 100% | 23 | 0% |
+| Isolation Forest (multivariate) | 66.7% | 180 | 20% |
 
-## Author
+All value-based detectors miss missing-value spikes — quality checks catch those.
 
-**Abhishek Jha** — [github.com/abhishek-24917](https://github.com/abhishek-24917)
+## Case study (real data)
 
-ModelDriftWatch was designed and built as a portfolio project demonstrating statistics,
-streaming ML, and production ML engineering. Licensed under the MIT License
-(see `LICENSE`).
+[Elec2 electricity stream](docs/case-study.md): a frozen baseline streamed
+36 batches with 2-batch-delayed labels. Dataset drift fired in 29/36 batches,
+prediction drift in 26/36 (earlier than dataset drift), measured accuracy fell
+0.905 → 0.549 (min) → 0.807 — and the recommendation stayed at INVESTIGATE.
+Reproducible via `python docs/case-study/run_case_study.py`; raw outputs and
+figures in `docs/case-study/`.
 
-## Limitations (honest)
+## Security notes
 
-- No accuracy/performance claims without ground-truth labels — ever.
-- ADWIN trades sensitivity vs false alarms (configurable `delta`); batch KS needs the
-  effect-size gate at large n; PSI depends on bin count.
-- Value-based detectors cannot see missing-value-only breaks (quality checks do).
-- Challengers use numeric features; stream manager/scheduler are single-process.
-- Screenshots above are real captures of the seeded demo (dark theme); every number
-  shown traces to a persisted computation.
+- **Model upload is off by default** (`DRIFTWATCH_ALLOW_MODEL_UPLOAD=false`):
+  loading joblib/pickle artifacts executes arbitrary code, so artifacts are
+  stored under server-generated names and **never loaded**. Model-less mode
+  (data carries its own predictions) is the supported default.
+- Write endpoints require `X-API-Key` when `DRIFTWATCH_API_KEY` is configured.
+- Uploads are size/row/column capped, extension-allowlisted (CSV/Parquet),
+  stored under server-generated filenames; responses carry `nosniff`,
+  no-frame, and referrer security headers.
+- Webhook signing secrets are env-only; no secrets belong in this repo.
+
+## Deployment
+
+Docker (`make up`), Render Blueprint (`render.yaml`), or local uvicorn —
+details, footprint measurements (and honest TODOs where Docker was
+unavailable), SQLite fallback mode, and external-free-Postgres options in
+[`docs/deployment.md`](docs/deployment.md).
+
+## Project structure
+
+```
+app/            FastAPI app: api routers, services (drift/streaming/performance/
+                challengers/recommend/reports/alerts), db models, static SPA
+client/         httpx SDK + argparse CLI (modeldriftwatch command)
+examples/       pipeline_integration.py (scheduled-job example)
+benchmarks/     detector harness + saved results (benchmarks/results/)
+docs/           methodology, ADRs (decisions.md), architecture, deployment,
+                case-study.md + case-study/, baseline.md, ROADMAP.md
+scripts/        seed_demo.py, screenshots.py (Playwright, optional)
+tests/          unit / integration / e2e (SQLite-backed)
+alembic/        migrations
+```
+
+## Development
+
+```bash
+make test        # pytest with coverage (floor: 85%)
+make lint        # ruff check + format check
+make typecheck   # mypy (strict) on app/
+make benchmark   # detector harness -> benchmarks/results/
+make seed        # seeded demo data
+make up          # docker compose up --build
+```
+
+Conventional Commits, one logical change per commit; see `docs/CHANGES_EXPLAINED.md`
+for a phase-by-phase account of the v0.2.0 work.
+
+## How this was built
+
+AI coding assistants were used heavily in building this project. The sections
+below are the owner's to complete in their own words — they are intentionally
+left as placeholders:
+
+- `<ME: parts I wrote by hand>`
+- `<ME: decisions I made>`
+- `<ME: what I learned>`
+
+## Roadmap
+
+See [`docs/ROADMAP.md`](docs/ROADMAP.md) and the GitHub issues linked there.
+
+## Contributing
+
+Issues and PRs welcome. Please run `make lint typecheck test` before opening
+a PR, keep commits atomic with Conventional Commits, and don't weaken tests
+or the coverage floor to make something pass.
+
+## License
+
+MIT — see `LICENSE`. Author: **Abhishek Jha** ([github.com/abhishek-24917](https://github.com/abhishek-24917)).
