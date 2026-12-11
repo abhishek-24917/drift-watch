@@ -105,3 +105,8 @@ One short entry per non-obvious choice. Newest last.
 - **Context:** river/evidently/lightgbm were hard dependencies, though core drift/performance/recommendation never imports them at module level (only lazily in adapters/challengers).
 - **Decision:** Move them to extras — `[streaming]` river, `[reports]` evidently, `[challengers]` river+lightgbm, `[all]` everything. Adapters wrap lazy imports and raise `OptionalDependencyError` with the exact install command; a global handler maps it to HTTP 503. Reports already degrade gracefully (Evidently appendix reports `available: false`). Docker installs `.[all]`.
 - **Consequence:** Base install is lighter and faster; streaming/challenger/report-cross-check features require their extra. Proved by `tests/unit/test_optional_deps.py` (subprocess import-blocking) and a real base-only venv run recorded in docs/deployment.md.
+
+## ADR-013 — Client SDK uses httpx only; CLI uses argparse (2026-12-11)
+- **Context:** Pipeline integration needs a small client + CLI. Typer is available transitively via evidently, but a base install should not depend on it.
+- **Decision:** `client/` package depends only on httpx (pinned in core dependencies, since the SDK must work on a base install). CLI built on stdlib argparse for zero extra dependencies; canonical entry point `modeldriftwatch` (`[project.scripts] -> client.cli:main`).
+- **Consequence:** `pip install modeldriftwatch` gives a working SDK+CLI; no framework lock-in. If the CLI grows beyond ~8 commands, revisit Typer with a new ADR.
