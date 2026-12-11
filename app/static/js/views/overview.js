@@ -111,9 +111,36 @@ export async function renderOverview(root, pid) {
       el("a", { class: "btn secondary", href: `#/projects/${pid}/stream` }, "Live stream"),
     ]);
     root.append(el("h2", {}, "Continue"), actions);
+
+    const alertsBox = el("div");
+    root.append(el("h2", {}, "Alerts"), alertsBox);
+    fillAlerts(alertsBox, pid);
   } catch (err) {
     errorState(root, err, () => renderOverview(root, pid));
   }
+}
+
+function fillAlerts(box, pid) {
+  api.alerts(pid)
+    .then((alerts) => {
+      if (!alerts.length) {
+        emptyState(box, "No alerts yet.", "WARNING/CRITICAL recommendations and webhook deliveries appear here.");
+        return;
+      }
+      const list = el("ul", { class: "alerts-list" });
+      for (const a of alerts.slice(0, 20)) {
+        const status = a.channel === "webhook" ? `${a.status} · ${a.attempts} attempt(s)` : a.status;
+        list.append(
+          el("li", {}, [
+            severityBadge(a.level),
+            el("span", {}, ` ${a.channel} · ${status} — ${a.message}`),
+            a.last_error ? el("span", { class: "muted" }, ` (${a.last_error})`) : null,
+          ])
+        );
+      }
+      box.replaceChildren(list);
+    })
+    .catch((e) => errorState(box, e, () => fillAlerts(box, pid)));
 }
 
 function fillSignals(box, data) {
