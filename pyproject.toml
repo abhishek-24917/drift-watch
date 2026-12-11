@@ -40,14 +40,16 @@ dependencies = [
     "plotly==5.24.1",
     "jinja2==3.1.6",
     "scikit-learn==1.9.1",
-    "evidently==0.7.23",
-    "river==0.27.0",
-    "lightgbm==4.7.0",
 ]
 
 [project.optional-dependencies]
-# River (Phase 4) and LightGBM (Phase 5) were API-verified by running them and
-# promoted to main dependencies; see docs/decisions.md ADR-008/009.
+# Optional heavy ML extras (ADR-012). Core drift/performance/recommendation
+# works on a base install; these libraries are imported lazily and raise a
+# clear OptionalDependencyError (HTTP 503) when their extra is missing.
+streaming = ["river==0.27.0"]
+reports = ["evidently==0.7.23"]
+challengers = ["river==0.27.0", "lightgbm==4.7.0"]
+all = ["river==0.27.0", "evidently==0.7.23", "lightgbm==4.7.0"]
 dev = [
     "pytest==9.2.0",
     "pytest-cov==6.2.1",

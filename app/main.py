@@ -143,6 +143,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         message = exc.detail if isinstance(exc.detail, str) else "Request failed."
         return _error_response(exc.status_code, code, message, request_id)
 
+    from app.optional import OptionalDependencyError
+
+    @app.exception_handler(OptionalDependencyError)
+    async def optional_dependency_handler(
+        request: Request, exc: OptionalDependencyError
+    ) -> JSONResponse:
+        request_id = getattr(request.state, "request_id", uuid.uuid4().hex)
+        return _error_response(503, "optional_dependency_missing", str(exc), request_id)
+
     @app.exception_handler(RequestValidationError)
     async def validation_exception_handler(
         request: Request, exc: RequestValidationError

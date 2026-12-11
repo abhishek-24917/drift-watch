@@ -14,6 +14,8 @@ from typing import Any
 
 import pandas as pd
 
+from app.optional import missing_extra_error
+
 
 def cross_check_ks_pvalues(
     reference: pd.DataFrame,
@@ -27,8 +29,11 @@ def cross_check_ks_pvalues(
     # would turn them into failures. Suppress deprecations scoped to this call only.
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", DeprecationWarning)
-        from evidently import Report
-        from evidently.presets import DataDriftPreset
+        try:
+            from evidently import Report
+            from evidently.presets import DataDriftPreset
+        except ImportError as exc:
+            raise missing_extra_error("evidently", "reports") from exc
 
         report = Report([DataDriftPreset(columns=columns)])
         snapshot = report.run(current, reference)  # verified order: current, reference

@@ -10,6 +10,8 @@ from typing import Any
 
 import pandas as pd
 
+from app.optional import missing_extra_error
+
 
 def temporal_split(n: int) -> tuple[Any, Any]:
     """Indices for train/test halves of a chronological window."""
@@ -23,7 +25,10 @@ def train_window_challenger(
     frame: pd.DataFrame, y: Any, task_type: str, seed: int = 42
 ) -> tuple[Any, slice, slice]:
     """Fit LightGBM on the window; returns (model, train_slice, test_slice)."""
-    from lightgbm import LGBMClassifier, LGBMRegressor
+    try:
+        from lightgbm import LGBMClassifier, LGBMRegressor
+    except ImportError as exc:
+        raise missing_extra_error("lightgbm", "challengers") from exc
 
     train_sl, test_sl = temporal_split(len(frame))
     params: dict[str, Any] = {

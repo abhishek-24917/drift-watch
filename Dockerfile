@@ -7,7 +7,7 @@ COPY pyproject.toml README.md ./
 COPY app ./app
 RUN python -m venv /opt/venv \
     && /opt/venv/bin/pip install --no-cache-dir --upgrade pip \
-    && /opt/venv/bin/pip install --no-cache-dir .
+    && /opt/venv/bin/pip install --no-cache-dir ".[all]"
 
 FROM python:3.12-slim AS runtime
 RUN groupadd --system appuser && useradd --system --gid appuser appuser
