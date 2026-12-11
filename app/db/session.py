@@ -1,4 +1,4 @@
-"""Engine / session factory. PostgreSQL in production; SQLite only in tests."""
+"""Engine / session factory. PostgreSQL in production; SQLite in tests and demo fallback mode."""
 
 from collections.abc import Iterator
 from contextlib import contextmanager
