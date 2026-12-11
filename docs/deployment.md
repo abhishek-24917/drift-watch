@@ -35,6 +35,40 @@ the Docker image or under load — do not quote it as a measured fact until the
 Docker build and a loaded run are measured. The optional libraries are imported
 lazily, so idle RSS does not include river/evidently/lightgbm.
 
+## Durable demo: escaping the 30-day Postgres expiry
+
+The Render Blueprint's free Postgres expires 30 days after creation. Two
+durable alternatives (pick one; neither needs code changes):
+
+### Option A — SQLite fallback mode (single-node demos)
+
+SQLite is a supported runtime (the engine sets `check_same_thread=False` for
+it; migrations and the whole API run on it — proved by the test suite and by
+`tests/integration/test_sqlite_demo.py`, which restarts the app on the same
+file and finds the data intact).
+
+```bash
+export DRIFTWATCH_DATABASE_URL=sqlite:///./data/demo.db   # PowerShell: $env:DRIFTWATCH_DATABASE_URL="sqlite:///./data/demo.db"
+python -m alembic upgrade head
+python scripts/seed_demo.py
+uvicorn app.main:app --host 0.0.0.0 --port 8000
+```
+
+Caveats, honestly: SQLite is single-writer — fine for a portfolio demo, not
+for concurrent production traffic. On hosts with an ephemeral filesystem
+(Render free tier) the file still vanishes on restart/redeploy, but with
+`DRIFTWATCH_SEED_DEMO=true` the boot CMD re-seeds the demo, so the public
+demo always comes back.
+
+### Option B — external free Postgres
+
+Create a free Postgres database on an external provider (e.g. Neon's or
+Supabase's free tier — create it in their UI; this repo cannot provision it
+for you), then set the service's `DRIFTWATCH_DATABASE_URL` to its connection
+string (the app normalizes `postgres://`/`postgresql://` to the psycopg v3
+driver). Remove the Blueprint database block so Render does not also
+provision the expiring one. The Docker CMD already runs migrations on boot.
+
 ## Runtime
 
 - Docker: `docker compose up --build` (Postgres + app, migrates, seeds demo, serves :8000).

@@ -45,6 +45,11 @@ python -m pytest                                    # full suite (SQLite in test
 
 ![Drift explorer — feature table, distribution overlay, ECDF, PSI heatmap](docs/screenshots/drift-explorer.jpg)
 
+## Live demo
+
+- Live URL: `<LIVE_URL>` *(placeholder — fill in after deploying; see `docs/deployment.md` for the durable-demo options that avoid the 30-day free-Postgres expiry)*
+- Demo GIF: `<DEMO_GIF>` *(placeholder — capture with `python scripts/screenshots.py` once Playwright is installed; do not fabricate)*
+
 ## Try the demo in 3 minutes
 
 1. Open the app → **New project** (or find the seeded `demo-electricity` project).
