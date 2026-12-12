@@ -44,7 +44,7 @@ dependencies = [
 server = [
     "fastapi>=0.140,<1",
     "uvicorn>=0.29,<1",
-    "pydantic>=2.5,<3",
+    "pydantic>=2.9,<3",
     "pydantic-settings>=2.2,<3",
     "sqlalchemy>=2.0,<3",
     "alembic>=1.13,<2",
@@ -60,7 +60,7 @@ challengers = ["river>=0.27.0,<0.28", "lightgbm>=4.5,<5"]
 all = [
     "fastapi>=0.140,<1",
     "uvicorn>=0.29,<1",
-    "pydantic>=2.5,<3",
+    "pydantic>=2.9,<3",
     "pydantic-settings>=2.2,<3",
     "sqlalchemy>=2.0,<3",
     "alembic>=1.13,<2",
