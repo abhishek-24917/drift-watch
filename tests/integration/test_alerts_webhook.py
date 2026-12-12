@@ -23,7 +23,8 @@ def webhook_client(tmp_path, monkeypatch) -> Iterator[tuple[TestClient, list[dic
     monkeypatch.setattr("modeldriftwatch.app.services.alerts.webhook._send_once", fake_send)
     # Public-IP DNS stub so the SSRF guard accepts the example host.
     monkeypatch.setattr(
-        "modeldriftwatch.app.services.alerts.webhook._resolve_ips", lambda host, port: ["93.184.216.34"]
+        "modeldriftwatch.app.services.alerts.webhook._resolve_ips",
+        lambda host, port: ["93.184.216.34"],
     )
     settings = Settings(
         database_url=f"sqlite:///{tmp_path / 'a.db'}",
@@ -234,7 +235,8 @@ def test_webhook_dispatch_runs_in_background_by_default(tmp_path, monkeypatch) -
 
     monkeypatch.setattr("modeldriftwatch.app.services.alerts.webhook._send_once", fake_send)
     monkeypatch.setattr(
-        "modeldriftwatch.app.services.alerts.webhook._resolve_ips", lambda host, port: ["93.184.216.34"]
+        "modeldriftwatch.app.services.alerts.webhook._resolve_ips",
+        lambda host, port: ["93.184.216.34"],
     )
     settings = Settings(
         database_url=f"sqlite:///{tmp_path / 'bg.db'}",

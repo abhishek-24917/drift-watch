@@ -22,7 +22,8 @@ from modeldriftwatch.app.services.alerts.webhook import (
 def _public_dns(monkeypatch) -> None:  # type: ignore[no-untyped-def]
     """Stub DNS to a public IP so dispatch tests pass the SSRF guard."""
     monkeypatch.setattr(
-        "modeldriftwatch.app.services.alerts.webhook._resolve_ips", lambda host, port: ["93.184.216.34"]
+        "modeldriftwatch.app.services.alerts.webhook._resolve_ips",
+        lambda host, port: ["93.184.216.34"],
     )
 
 
@@ -170,13 +171,15 @@ def test_ssrf_guard_rejects_non_public_targets(monkeypatch) -> None:  # type: ig
     # Loopback / private / link-local (cloud metadata) resolutions rejected.
     for ip in ("127.0.0.1", "10.0.0.5", "192.168.1.1", "169.254.169.254", "::1", "fe80::1"):
         monkeypatch.setattr(
-            "modeldriftwatch.app.services.alerts.webhook._resolve_ips", lambda host, port, ip=ip: [ip]
+            "modeldriftwatch.app.services.alerts.webhook._resolve_ips",
+            lambda host, port, ip=ip: [ip],
         )
         with pytest.raises(WebhookSSRFError):
             validate_webhook_url("https://hooks.example.test/x", settings)
     # localhost name rejected without DNS.
     monkeypatch.setattr(
-        "modeldriftwatch.app.services.alerts.webhook._resolve_ips", lambda host, port: ["93.184.216.34"]
+        "modeldriftwatch.app.services.alerts.webhook._resolve_ips",
+        lambda host, port: ["93.184.216.34"],
     )
     with pytest.raises(WebhookSSRFError):
         validate_webhook_url("https://localhost/x", settings)
@@ -197,7 +200,8 @@ def test_ssrf_guard_rejects_non_public_targets(monkeypatch) -> None:  # type: ig
 
 def test_dispatch_blocked_by_ssrf_guard_persists_failed(db_session, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     monkeypatch.setattr(
-        "modeldriftwatch.app.services.alerts.webhook._resolve_ips", lambda host, port: ["169.254.169.254"]
+        "modeldriftwatch.app.services.alerts.webhook._resolve_ips",
+        lambda host, port: ["169.254.169.254"],
     )
     called = {"n": 0}
 
