@@ -17,15 +17,8 @@
 Fixed limitation history lives in `CHANGELOG.md`, the closed issues #8–#11,
 and their PRs (#18–#22).
 
-## Next candidates (not committed)
+## Future work (not committed)
 
-- Coverage badge wired via Codecov upload in CI (token-gated; badge on README).
-- ~~PyPI publication~~ — done 2026-12-12: `modeldriftwatch 0.2.0` live on PyPI
-  via trusted publishing (`.github/workflows/publish.yml`; setup in
-  `docs/PUBLISHING.md`), verified by clean-venv install.
-
-## Owner TODO
-
-- ~~Deploy the durable demo and fill `<LIVE_URL>` / `<DEMO_GIF>` in the README~~
-  — done 2026-12-12: live at https://modeldriftwatch.onrender.com (Render +
-  Neon external Postgres), seeded demo verified (RETRAIN/CRITICAL).
+- Shared-store stream registry so live streams work across multiple workers.
+- Dedicated uptime monitor for the free-tier demo (the current keep-alive is
+  a best-effort GitHub Actions cron; see `.github/workflows/keep-alive.yml`).
