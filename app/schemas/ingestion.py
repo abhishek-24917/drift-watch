@@ -40,6 +40,8 @@ class BatchOut(BaseModel):
     model_version_id: int | None
     row_count: int
     source: str
+    status: str = "completed"
+    error_message: str | None = None
     received_at: datetime
 
 
@@ -78,9 +80,10 @@ class DriftRunOut(BaseModel):
 
 class BatchUploadOut(BaseModel):
     batch_id: int
-    drift_run_id: int
+    drift_run_id: int | None
     row_count: int
-    dataset_drift: bool
-    drifted_feature_share: float
-    low_confidence: bool
-    multivariate_anomaly_rate: float | None
+    dataset_drift: bool = False
+    drifted_feature_share: float = 0.0
+    low_confidence: bool = False
+    multivariate_anomaly_rate: float | None = None
+    status: str = "completed"

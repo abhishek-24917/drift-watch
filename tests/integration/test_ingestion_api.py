@@ -187,3 +187,44 @@ def test_api_key_enforced_when_configured(tmp_path) -> None:  # type: ignore[no-
         allowed = c.post("/api/v1/projects", json={"name": "yes"}, headers={"X-API-Key": "s3cret"})
         assert allowed.status_code == 201
     app.state.engine.dispose()
+
+
+def test_async_batch_upload_queues_and_completes(client: TestClient) -> None:
+    pid = _create_project(client, name="async-batch-project")
+    rng = np.random.default_rng(11)
+    client.post(
+        f"/api/v1/projects/{pid}/reference",
+        files={"file": ("ref.csv", _csv_bytes(_make_frame(rng)), "text/csv")},
+    )
+
+    # Sync default unchanged: completed inline with a drift run id.
+    sync = client.post(
+        f"/api/v1/projects/{pid}/batches",
+        files={"file": ("b.csv", _csv_bytes(_make_frame(rng, temp_shift=6.0)), "text/csv")},
+    )
+    assert sync.status_code == 201, sync.text
+    assert sync.json()["status"] == "completed"
+    assert sync.json()["drift_run_id"] is not None
+
+    # Async: accepted as pending; background job completes it (TestClient
+    # executes background tasks after the response).
+    queued = client.post(
+        f"/api/v1/projects/{pid}/batches?async=true",
+        files={"file": ("b2.csv", _csv_bytes(_make_frame(rng, temp_shift=6.0)), "text/csv")},
+    )
+    assert queued.status_code == 201, queued.text
+    body = queued.json()
+    assert body["status"] == "pending"
+    assert body["drift_run_id"] is None
+
+    fetched = client.get(f"/api/v1/projects/{pid}/batches/{body['batch_id']}")
+    assert fetched.status_code == 200, fetched.text
+    assert fetched.json()["status"] == "completed"
+
+    runs = client.get(f"/api/v1/projects/{pid}/drift/runs").json()
+    assert any(r["batch_id"] == body["batch_id"] for r in runs)
+
+    # Cross-project single-batch fetch is a 404.
+    other = _create_project(client, name="async-other")
+    missing = client.get(f"/api/v1/projects/{other}/batches/{body['batch_id']}")
+    assert missing.status_code == 404
