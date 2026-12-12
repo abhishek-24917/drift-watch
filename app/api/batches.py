@@ -1,16 +1,33 @@
-"""Batch upload → drift analysis → persisted drift run (synchronous in Phase 2)."""
+"""Batch upload → drift analysis → persisted drift run.
 
+Default path is synchronous (analysis inline, Phase 2 behavior). Opt-in
+``?async=true`` persists the batch as ``pending`` and runs the same analysis
+in a background task (status lifecycle on the batch row; poll
+``GET /batches/{batch_id}``) — for very large frames where holding the
+request open is impractical.
+"""
+
+import logging
 import uuid
 from dataclasses import asdict
 from typing import Annotated, Any
 
 import numpy as np
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
-from sqlalchemy.orm import Session
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    File,
+    HTTPException,
+    Query,
+    Request,
+    UploadFile,
+)
+from sqlalchemy.orm import Session, sessionmaker
 
 from app.api.helpers import get_project_or_404
 from app.config import Settings
-from app.db.models import Batch, DriftRun, FeatureDriftResult, Prediction
+from app.db.models import Batch, DriftRun, FeatureDriftResult, Prediction, ReferenceDataset
 from app.db.repositories import latest_reference
 from app.deps import get_app_settings, get_db, require_api_key
 from app.schemas.ingestion import BatchOut, BatchUploadOut
@@ -27,6 +44,8 @@ from app.services.ingestion import (
 )
 
 router = APIRouter(prefix="/projects/{project_id}/batches", tags=["batches"])
+
+logger = logging.getLogger(__name__)
 
 
 def _prediction_mappings(batch_id: int, frame: Any, schema: dict[str, str]) -> list[dict[str, Any]]:
@@ -72,21 +91,9 @@ def _prediction_mappings(batch_id: int, frame: Any, schema: dict[str, str]) -> l
     return mappings
 
 
-@router.post(
-    "", response_model=BatchUploadOut, status_code=201, dependencies=[Depends(require_api_key)]
-)
-async def upload_batch(
-    project_id: int,
-    db: Annotated[Session, Depends(get_db)],
-    settings: Annotated[Settings, Depends(get_app_settings)],
-    file: Annotated[UploadFile, File()],
-) -> BatchUploadOut:
-    get_project_or_404(db, project_id)
-    reference_row = latest_reference(db, project_id)
-    if reference_row is None:
-        raise HTTPException(
-            status_code=409, detail="No reference dataset registered for this project yet."
-        )
+def _resolve_schema_weights(
+    db: Session, reference_row: ReferenceDataset
+) -> tuple[dict[str, str], dict[str, float]]:
     from app.db.models import ModelVersion
 
     model = (
@@ -98,45 +105,19 @@ async def upload_batch(
     importance_weights: dict[str, float] = {}
     if model is not None and isinstance(model.feature_importance, dict):
         importance_weights = dict(model.feature_importance.get("weights", {}))
+    return schema, importance_weights
 
-    data = await file.read()
-    try:
-        frame = read_upload(data, file.filename or "", settings)
-    except IngestionError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
-    required = features_of_role(schema, "numerical") + features_of_role(schema, "categorical")
-    missing = [c for c in required if c not in frame.columns]
-    if missing:
-        raise HTTPException(
-            status_code=422, detail=f"Batch is missing required feature columns: {missing}"
-        )
-
-    digest = content_hash(data)
-    dest = (
-        settings.storage_dir
-        / "projects"
-        / str(project_id)
-        / "batches"
-        / f"{digest[:16]}_{uuid.uuid4().hex}.parquet"
-    )
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    write_parquet(frame, dest)
-
-    batch = Batch(
-        project_id=project_id,
-        model_version_id=reference_row.model_version_id,
-        row_count=len(frame),
-        source="upload",
-        storage_path=str(dest),
-        content_hash=digest,
-    )
-    db.add(batch)
-    db.flush()
-    _mappings = _prediction_mappings(batch.id, frame, schema)
-    for _offset in range(0, len(_mappings), 5000):
-        db.bulk_insert_mappings(Prediction, _mappings[_offset : _offset + 5000])
-
+def _persist_analysis(
+    db: Session,
+    *,
+    batch: Batch,
+    reference_row: ReferenceDataset,
+    frame: Any,
+    schema: dict[str, str],
+    importance_weights: dict[str, float],
+) -> DriftRun:
+    """Run batch analysis and flush DriftRun + feature rows (caller commits)."""
     reference_frame = read_parquet(reference_row.storage_path)
     config = DriftConfig()
     analysis = run_batch_analysis(
@@ -151,7 +132,7 @@ async def upload_batch(
     result = analysis.data_drift
     run = DriftRun(
         batch_id=batch.id,
-        project_id=project_id,
+        project_id=batch.project_id,
         reference_dataset_id=reference_row.id,
         config_snapshot=asdict(config),
         dataset_drift=result.dataset_drift,
@@ -203,8 +184,14 @@ async def upload_batch(
                 unseen_category_rate=feat.unseen_category_rate,
             )
         )
-    db.commit()
-    # Phase 6: auto-evaluate recommendation for this run (failure must not fail the upload).
+    db.flush()
+    return run
+
+
+def _evaluate_recommendation(
+    db: Session, project_id: int, run: DriftRun, settings: Settings
+) -> None:
+    """Auto-evaluate after analysis; failure must not fail the batch."""
     try:
         from app.db.models import Project
         from app.services.recommend.engine import evaluate_and_persist
@@ -213,19 +200,144 @@ async def upload_batch(
         if project_row is not None:
             evaluate_and_persist(db, project_row, run, settings=settings)
     except Exception:
-        import logging
+        logger.exception("recommendation evaluation failed for drift run %s", run.id)
 
-        logging.getLogger(__name__).exception(
-            "recommendation evaluation failed for drift run %s", run.id
+
+def _run_analysis_job(
+    session_factory: sessionmaker[Session], batch_id: int, settings: Settings
+) -> None:
+    """Background analysis for ?async=true uploads (own session + lifecycle)."""
+    session = session_factory()
+    try:
+        batch = session.get(Batch, batch_id)
+        if batch is None:
+            logger.error("analysis job: batch %s not found", batch_id)
+            return
+        batch.status = "processing"
+        session.commit()
+        reference_row = (
+            session.get(ReferenceDataset, batch.reference_dataset_id)
+            if batch.reference_dataset_id
+            else latest_reference(session, batch.project_id)
         )
+        if reference_row is None:
+            raise RuntimeError("no reference dataset for queued batch analysis")
+        frame = read_parquet(batch.storage_path)
+        schema, importance_weights = _resolve_schema_weights(session, reference_row)
+        run = _persist_analysis(
+            session,
+            batch=batch,
+            reference_row=reference_row,
+            frame=frame,
+            schema=schema,
+            importance_weights=importance_weights,
+        )
+        batch.status = "completed"
+        session.commit()
+        _evaluate_recommendation(session, batch.project_id, run, settings)
+    except Exception as exc:
+        session.rollback()
+        batch = session.get(Batch, batch_id)
+        if batch is not None:
+            batch.status = "failed"
+            batch.error_message = f"{type(exc).__name__}: {exc}"[:1000]
+            session.commit()
+        logger.exception("queued batch analysis failed for batch %s", batch_id)
+    finally:
+        session.close()
+
+
+@router.post(
+    "", response_model=BatchUploadOut, status_code=201, dependencies=[Depends(require_api_key)]
+)
+async def upload_batch(
+    project_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+    file: Annotated[UploadFile, File()],
+    background_tasks: BackgroundTasks,
+    request: Request,
+    async_mode: Annotated[bool, Query(alias="async")] = False,
+) -> BatchUploadOut:
+    get_project_or_404(db, project_id)
+    reference_row = latest_reference(db, project_id)
+    if reference_row is None:
+        raise HTTPException(
+            status_code=409, detail="No reference dataset registered for this project yet."
+        )
+    schema, importance_weights = _resolve_schema_weights(db, reference_row)
+
+    data = await file.read()
+    try:
+        frame = read_upload(data, file.filename or "", settings)
+    except IngestionError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    required = features_of_role(schema, "numerical") + features_of_role(schema, "categorical")
+    missing = [c for c in required if c not in frame.columns]
+    if missing:
+        raise HTTPException(
+            status_code=422, detail=f"Batch is missing required feature columns: {missing}"
+        )
+
+    digest = content_hash(data)
+    dest = (
+        settings.storage_dir
+        / "projects"
+        / str(project_id)
+        / "batches"
+        / f"{digest[:16]}_{uuid.uuid4().hex}.parquet"
+    )
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    write_parquet(frame, dest)
+
+    batch = Batch(
+        project_id=project_id,
+        model_version_id=reference_row.model_version_id,
+        row_count=len(frame),
+        source="upload",
+        storage_path=str(dest),
+        content_hash=digest,
+        reference_dataset_id=reference_row.id,
+        status="pending" if async_mode else "processing",
+    )
+    db.add(batch)
+    db.flush()
+    _mappings = _prediction_mappings(batch.id, frame, schema)
+    for _offset in range(0, len(_mappings), 5000):
+        db.bulk_insert_mappings(Prediction, _mappings[_offset : _offset + 5000])
+
+    if async_mode:
+        db.commit()
+        factory: sessionmaker[Session] = request.app.state.session_factory
+        background_tasks.add_task(_run_analysis_job, factory, batch.id, settings)
+        return BatchUploadOut(
+            batch_id=batch.id,
+            drift_run_id=None,
+            row_count=len(frame),
+            status="pending",
+        )
+
+    run = _persist_analysis(
+        db,
+        batch=batch,
+        reference_row=reference_row,
+        frame=frame,
+        schema=schema,
+        importance_weights=importance_weights,
+    )
+    batch.status = "completed"
+    db.commit()
+    _evaluate_recommendation(db, project_id, run, settings)
     return BatchUploadOut(
         batch_id=batch.id,
         drift_run_id=run.id,
         row_count=len(frame),
-        dataset_drift=result.dataset_drift,
-        drifted_feature_share=result.drifted_feature_share,
-        low_confidence=result.low_confidence,
+        dataset_drift=run.dataset_drift,
+        drifted_feature_share=run.drifted_feature_share,
+        low_confidence=run.low_confidence,
         multivariate_anomaly_rate=run.multivariate_anomaly_rate,
+        status="completed",
     )
 
 
@@ -245,3 +357,12 @@ def list_batches(
         .limit(limit)
         .all()
     )
+
+
+@router.get("/{batch_id}", response_model=BatchOut)
+def get_batch(project_id: int, batch_id: int, db: Annotated[Session, Depends(get_db)]) -> Batch:
+    get_project_or_404(db, project_id)
+    batch = db.get(Batch, batch_id)
+    if batch is None or batch.project_id != project_id:
+        raise HTTPException(status_code=404, detail="Batch not found for this project.")
+    return batch
