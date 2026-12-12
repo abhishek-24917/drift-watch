@@ -114,7 +114,7 @@ Limitations (also tracked in `docs/ROADMAP.md`):
 
 - No performance claims without labels — by design, forever.
 - Stream manager and report scheduler are **single-process** (in-memory); multi-worker deploys would each run their own.
-- Challengers use **numeric features only**.
+- Challengers one-hot encode categoricals (columns with >50 distinct values are dropped by design).
 - Value-based detectors cannot see missing-value-only breaks (quality checks do); Isolation Forest false-alarms (20% stationary in benchmarks — corroborating signal only).
 - ADWIN trades sensitivity vs false alarms (`delta`); batch KS needs the effect-size gate at large n; PSI depends on bin count.
 - On the Elec2 case study, two bugs initially masked measured degradation (delayed-label evaluation target; quality schema checks on non-feature columns). Both are fixed and regression-tested; see `docs/case-study.md` finding 2.
