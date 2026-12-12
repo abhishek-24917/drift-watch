@@ -23,15 +23,18 @@ report builder degrades to `"available": false` for the Evidently appendix.
   process tree (base install, SQLite, `/health` only, Python 3.13.7, Windows).
   Measured by launching uvicorn from a base-only venv, waiting for `/health`,
   and summing `WorkingSet64` over the process tree.
-- **Peak RAM under load: NOT MEASURED — TODO.** Batch drift on large frames
-  and Evidently reports are the peak paths; measure with the seeded demo:
-  `python scripts/seed_demo.py` then upload a batch while watching RSS.
+- **Peak RAM under seeded load (Docker, measured): 254 MB** — CI
+  `docker-build` job (run 48950320770) boots the image, runs migrations +
+  `seed_demo.py --force` + uvicorn in-container, and polls `docker stats`
+  every 0.5s throughout: 165 MB after seeding, **254 MB peak**. The seed path
+  exercises reference upload, drifted batch + labels, recommendation, and
+  report generation.
 
-**Does it fit a 512 MB free tier?** Plausibly at idle for the core service
-(~215 MB local idle proxy leaves headroom; the 1.53 GB image size is disk, not
-RAM), but RAM under load in Docker is **not verified** — do not quote a fit as
-a measured fact until a loaded run is measured (issue #11). The optional
-libraries are imported lazily, so idle RSS does not include
+**Does it fit a 512 MB free tier?** For the seeded-demo workload, **yes,
+measured**: peak 254 MB in Docker leaves roughly half the tier free (the
+1.53 GB image size is disk, not RAM). Honest caveat: much larger batches or
+heavier reports than the demo can exceed this — peak scales with frame size.
+The optional libraries are imported lazily, so idle RSS does not include
 river/evidently/lightgbm.
 
 ## Durable demo: escaping the 30-day Postgres expiry
