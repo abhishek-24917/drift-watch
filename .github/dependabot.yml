@@ -10,8 +10,17 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    # Bounds policy (Phase 3): lower bound + major cap, majors adopted
+    # manually after a full CI pass — don't auto-loosen the caps.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
     directory: /
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
+    # Python stays on the 3.12 line (ADR-001); patch bumps still proposed.
+    ignore:
+      - dependency-name: "python"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
