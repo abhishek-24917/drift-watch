@@ -106,19 +106,19 @@ flowchart LR
 Features: dual-gate drift (p-value **and** effect size) with BH correction;
 per-feature + dataset-level verdicts; prediction-drift as a separate run;
 delayed labels with coverage/delay tracking and bootstrap before/after
-comparison; ADWIN/DDM stream monitors + SSE live stream; River + LightGBM
+comparison; ADWIN/DDM stream monitors + SSE live stream (simulator scenarios, not real-row ingestion); River + LightGBM
 challengers (explicit promotion only, never automatic); explainable
 recommendation rules with *why-not* notes; HTML/JSON reports; webhook alerts
 on escalation to INVESTIGATE/RETRAIN (HMAC-signed, SSRF-guarded, retried,
 deduped; per-project URLs via `PUT /projects/{id}/webhook-config`, signing
 secret env-only, global env webhook as fallback);
 optional [streaming]/[reports]/[challengers] extras so the core install is light;
-opt-in queued batch analysis (`?async=true`, poll batch status) for very large frames.
+opt-in background batch analysis (`?async=true`, poll batch status) for very large frames.
 
 Limitations (also tracked in `docs/ROADMAP.md`):
 
 - No performance claims without labels — by design, forever.
-- Stream manager and report scheduler are **single-process** (in-memory): multi-worker deploys are detected at startup (warning) and stream starts are refused unless `DRIFTWATCH_REQUIRE_SINGLE_WORKER=false` (issue #8 guard; a shared-store design remains future work).
+- Stream manager and report scheduler are **single-process** (in-memory): multi-worker deploys are detected at startup (warning) and stream starts are refused unless `DRIFTWATCH_REQUIRE_SINGLE_WORKER=false` (#8 guard; a shared-store design remains future work). Detection reads env vars only (`WEB_CONCURRENCY`/`UVICORN_WORKERS`/`GUNICORN_WORKERS`) — a bare `--workers` flag it cannot see, so set the env var to match your worker count.
 - Challengers one-hot encode categoricals (columns with >50 distinct values are dropped by design).
 - Value-based detectors cannot see missing-value-only breaks (quality checks do); Isolation Forest false-alarms (20% stationary in benchmarks — corroborating signal only).
 - ADWIN trades sensitivity vs false alarms (`delta`); batch KS needs the effect-size gate at large n; PSI depends on bin count.

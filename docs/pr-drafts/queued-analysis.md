@@ -1,5 +1,5 @@
 ## Summary
-Opt-in queued (background) batch analysis for very large frames; synchronous default unchanged.
+Opt-in background batch analysis for very large frames; synchronous default unchanged.
 
 ## What changed
 - `?async=true` on batch upload: batch + predictions persist immediately with `status=pending`, identical extracted `_persist_analysis` runs in a FastAPI background task (own session), lifecycle `pending → processing → completed|failed` (+ `error_message`), then auto-evaluates the recommendation as the sync path does.
