@@ -20,9 +20,9 @@ and their PRs (#18–#22).
 ## Next candidates (not committed)
 
 - Coverage badge wired via Codecov upload in CI (token-gated; badge on README).
-- PyPI publication of `modeldriftwatch` — workflow ready (`.github/workflows/publish.yml`,
-  trusted publishing, builds verified locally); awaiting owner PyPI pending-publisher
-  setup (~5 min, steps in `docs/PUBLISHING.md`). Name was still unregistered 2026-12-12.
+- ~~PyPI publication~~ — done 2026-12-12: `modeldriftwatch 0.2.0` live on PyPI
+  via trusted publishing (`.github/workflows/publish.yml`; setup in
+  `docs/PUBLISHING.md`), verified by clean-venv install.
 
 ## Owner TODO
 

@@ -3,6 +3,7 @@
 [![CI](https://github.com/abhishek-24917/modeldriftwatch/actions/workflows/ci.yml/badge.svg)](https://github.com/abhishek-24917/modeldriftwatch/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/abhishek-24917/modeldriftwatch/graph/badge.svg)](https://app.codecov.io/gh/abhishek-24917/modeldriftwatch)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![PyPI](https://img.shields.io/pypi/v/modeldriftwatch)](https://pypi.org/project/modeldriftwatch/)
 
 ML monitoring that keeps four signals separate — **data drift**, **prediction
 drift**, **concept-drift signals**, and **measured performance degradation** —
