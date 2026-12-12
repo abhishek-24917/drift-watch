@@ -111,6 +111,7 @@ jobs:
 
           run(["docker", "run", "-d", "--name", "mdw-peak",
                "-e", "DRIFTWATCH_DATABASE_URL=sqlite:////app/data/demo.db",
+               "-e", "DRIFTWATCH_AUTH_DISABLED=true",
                "-p", "8000:8000",
                "--entrypoint", "sh", "modeldriftwatch:ci", "-c",
                "modeldriftwatch db upgrade && python scripts/seed_demo.py --force && modeldriftwatch serve --host 0.0.0.0"])
@@ -123,18 +124,21 @@ jobs:
           t = threading.Thread(target=poll, daemon=True)
           t.start()
           try:
+              healthy = False
               for _ in range(150):
                   try:
                       if urllib.request.urlopen("http://127.0.0.1:8000/health", timeout=3).status == 200:
+                          healthy = True
                           break
                   except Exception:
                       time.sleep(2)
               idle_after_seed = mem_mb()
               print(f"RAM_AFTER_SEED_MB={idle_after_seed:.0f}")
-              try:
-                  urllib.request.urlopen("http://127.0.0.1:8000/health", timeout=5)
-              except Exception as exc:
-                  print("final health check failed:", exc)
+              if not healthy:
+                  logs = run(["docker", "logs", "mdw-peak"])
+                  print("container logs (tail):")
+                  print((logs.stdout + logs.stderr)[-4000:])
+                  raise SystemExit("health endpoint never returned 200 — failing docker job")
           finally:
               stop.set(); t.join(timeout=10)
               print(f"RAM_AFTER_SEED_MB={idle_after_seed:.0f}")
