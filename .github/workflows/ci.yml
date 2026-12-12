@@ -111,7 +111,7 @@ jobs:
               namever, _, marker = spec.partition(";")
               name, _, rest = namever.partition(">=")
               floor = rest.split(",")[0].strip()
-              line = f"{name.strip()}=={floor}"
+              line = f"{name.strip().split('[')[0]}=={floor}"
               if marker:
                   line += f";{marker}"
               lines.append(line)
