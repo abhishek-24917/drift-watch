@@ -64,6 +64,15 @@ class Settings(BaseSettings):
     cors_origins: str = "*"
     report_scheduler_enabled: bool = False
     report_interval_seconds: int = 3600
+    # Single-process features (stream manager registry, report scheduler) live
+    # in-process; multi-worker deploys would diverge silently (issue #8).
+    require_single_worker: bool = Field(
+        default=True,
+        description="Refuse stream starts when a multi-worker deployment is detected.",
+    )
+    expected_workers: int = Field(
+        default=1, description="Worker count this deployment is expected to run with."
+    )
     # Webhook alerts on recommendation escalation (services/alerts/webhook.py).
     webhook_url: str = Field(
         default="", description="POST target for escalation webhooks; empty disables."
@@ -80,6 +89,21 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()] or ["*"]
+
+    def detected_worker_count(self) -> int:
+        """Best-effort worker count from common server env vars (default 1)."""
+        for var in ("WEB_CONCURRENCY", "UVICORN_WORKERS", "GUNICORN_WORKERS", "WORKERS"):
+            raw = os.environ.get(var, "").strip()
+            if raw:
+                try:
+                    return max(1, int(raw))
+                except ValueError:
+                    continue
+        return 1
+
+    @property
+    def multiworker_detected(self) -> bool:
+        return self.detected_worker_count() > 1
 
 
 @lru_cache(maxsize=1)

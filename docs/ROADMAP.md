@@ -2,8 +2,11 @@
 
 ## Known limitations (issue-ready, tracked)
 
-- **Single-process stream manager + report scheduler** — in-memory state per
-  process; multi-worker deploys diverge.
+- ~~**Single-process stream manager + report scheduler**~~ — mitigated
+  2026-12-12 (issue #8): multi-worker deployments are detected at startup
+  (loud warning) and stream starts return 503 unless
+  `DRIFTWATCH_REQUIRE_SINGLE_WORKER=false`. A shared-store design remains
+  future work; the guard makes divergence explicit instead of silent.
   [#8](https://github.com/abhishek-24917/modeldriftwatch/issues/8)
 - ~~**Numeric-only challengers**~~ — fixed 2026-12-12 (issue #9): categorical features are one-hot encoded (cap 50 levels) into the challenger dataset.
   [#9](https://github.com/abhishek-24917/modeldriftwatch/issues/9)

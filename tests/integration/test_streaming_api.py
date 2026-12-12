@@ -66,6 +66,19 @@ def test_simulate_unknown_scenario_422(client: TestClient) -> None:
     assert resp.status_code == 422
 
 
+def test_stream_start_refused_when_multiworker_detected(client: TestClient, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    # Issue #8: stream state is per-process; refuse starts under detected
+    # multi-worker deployments instead of silently diverging.
+    monkeypatch.setenv("WEB_CONCURRENCY", "4")
+    pid = _project(client, name="multiworker-project")
+    resp = client.post(
+        f"/api/v1/projects/{pid}/stream/start",
+        json={"scenario": "stationary", "seed": 1, "n_rows": 100},
+    )
+    assert resp.status_code == 503, resp.text
+    assert "single-worker" in resp.json()["error"]["message"]
+
+
 def test_async_stream_status_and_sse(client: TestClient) -> None:
     pid = _project(client, name="async-project")
     resp = client.post(
