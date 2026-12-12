@@ -1,8 +1,13 @@
 """Test fixtures: app wired to a throwaway SQLite DB (Postgres exercised in CI/compose)."""
 
+import os
 from collections.abc import Iterator
 
-import pytest
+# Tests run with the explicit local-dev auth opt-out (production defaults
+# fail closed; tests that exercise auth pass explicit Settings instead).
+os.environ.setdefault("DRIFTWATCH_AUTH_DISABLED", "true")
+
+import pytest  # noqa: E402
 from app.config import Settings
 from app.db.models import Base
 from app.main import create_app
