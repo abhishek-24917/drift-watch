@@ -234,12 +234,23 @@ def evaluate_and_persist(
         )
     db.commit()
     db.refresh(row)
-    # Webhook escalation alert: delivery failure must never fail this write.
-    if resolved.webhook_url:
-        try:
-            from app.services.alerts.webhook import dispatch_webhook
+    # Webhook escalation alert: a per-project config (when enabled) overrides
+    # the global env webhook; delivery failure must never fail this write.
+    try:
+        from app.db.models import ProjectWebhookConfig
+        from app.services.alerts.webhook import dispatch_webhook
 
-            dispatch_webhook(db, resolved, project, row, previous_action)
-        except Exception:
-            logger.exception("webhook dispatch failed for recommendation %s", row.id)
+        effective = resolved
+        config = db.query(ProjectWebhookConfig).filter_by(project_id=project.id).first()
+        if config is not None and config.enabled and config.url:
+            effective = resolved.model_copy(
+                update={
+                    "webhook_url": config.url,
+                    "webhook_signing_secret": config.signing_secret or "",
+                }
+            )
+        if effective.webhook_url:
+            dispatch_webhook(db, effective, project, row, previous_action)
+    except Exception:
+        logger.exception("webhook dispatch failed for recommendation %s", row.id)
     return row

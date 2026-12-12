@@ -107,7 +107,9 @@ delayed labels with coverage/delay tracking and bootstrap before/after
 comparison; ADWIN/DDM stream monitors + SSE live stream; River + LightGBM
 challengers (explicit promotion only, never automatic); explainable
 recommendation rules with *why-not* notes; HTML/JSON reports; webhook alerts
-on escalation to INVESTIGATE/RETRAIN (HMAC-signed, retried, deduped);
+on escalation to INVESTIGATE/RETRAIN (HMAC-signed, retried, deduped;
+per-project URLs/secrets via `PUT /projects/{id}/webhook-config`, global env
+webhook as fallback);
 optional [streaming]/[reports]/[challengers] extras so the core install is light.
 
 Limitations (also tracked in `docs/ROADMAP.md`):

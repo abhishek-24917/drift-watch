@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
 
 
 class RecommendationOut(BaseModel):
@@ -39,3 +39,25 @@ class AlertOut(BaseModel):
     last_error: str | None = None
     payload: dict[str, Any] | None = None
     created_at: datetime
+
+
+class WebhookConfigIn(BaseModel):
+    url: str
+    signing_secret: str | None = None
+    enabled: bool = True
+
+    @field_validator("url")
+    @classmethod
+    def _url_must_be_http(cls, value: str) -> str:
+        if not value.startswith(("https://", "http://")):
+            raise ValueError("webhook url must start with http:// or https://")
+        return value
+
+
+class WebhookConfigOut(BaseModel):
+    project_id: int
+    url: str
+    enabled: bool
+    has_signing_secret: bool
+    signing_secret_preview: str | None = None
+    updated_at: datetime | None = None

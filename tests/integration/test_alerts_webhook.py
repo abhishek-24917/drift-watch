@@ -87,3 +87,88 @@ def test_escalation_fires_webhook_and_persists_event(webhook_client) -> None:  #
     assert webhook_alerts[0]["attempts"] == 1
     assert sent and sent[0]["payload"]["action"] == evaluated.json()["action"]
     assert "X-ModelDriftWatch-Signature" in sent[0]["headers"]
+
+
+def test_per_project_webhook_config_and_override(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    sent: list[dict] = []
+
+    def fake_send(url: str, body: bytes, headers: dict[str, str], timeout: float) -> int:
+        import json
+
+        sent.append({"url": url, "payload": json.loads(body), "headers": headers})
+        return 200
+
+    monkeypatch.setattr("app.services.alerts.webhook._send_once", fake_send)
+    # No global webhook configured: only the per-project config can fire.
+    settings = Settings(
+        database_url=f"sqlite:///{tmp_path / 'pp.db'}",
+        storage_dir=tmp_path / "store",
+        webhook_retry_backoff_seconds=0,
+        allow_model_upload=False,
+    )
+    app = create_app(settings)
+    engine = app.state.engine
+    Base.metadata.create_all(engine)
+    with TestClient(app) as client:
+        pid = client.post(
+            "/api/v1/projects", json={"name": "pp-hook", "task_type": "regression"}
+        ).json()["id"]
+        assert client.get(f"/api/v1/projects/{pid}/webhook-config").json() is None
+
+        put = client.put(
+            f"/api/v1/projects/{pid}/webhook-config",
+            json={
+                "url": "https://project-hooks.example.test/pp",
+                "signing_secret": "proj-secret-1234",
+                "enabled": True,
+            },
+        )
+        assert put.status_code == 200, put.text
+        body = put.json()
+        assert body["has_signing_secret"] is True
+        assert body["signing_secret_preview"].endswith("1234")
+        assert "proj-secret" not in put.text  # secret never returned in full
+
+        reference = pd.DataFrame(
+            {
+                "row_key": range(200),
+                "temperature": [float(i) for i in range(200)],
+                "prediction": [float(i * 2) for i in range(200)],
+                "target": [float(i * 2) for i in range(200)],
+            }
+        )
+        client.post(
+            f"/api/v1/projects/{pid}/reference",
+            files={"file": ("ref.csv", reference.to_csv(index=False).encode(), "text/csv")},
+        )
+        current = reference.copy()
+        current["temperature"] = current["temperature"] + 500.0
+        batch = client.post(
+            f"/api/v1/projects/{pid}/batches",
+            files={"file": ("cur.csv", current.to_csv(index=False).encode(), "text/csv")},
+        ).json()
+        labels_frame = current[["row_key"]].copy()
+        labels_frame["label"] = current["target"] + 200.0
+        client.post(
+            f"/api/v1/projects/{pid}/performance/labels",
+            files={"file": ("labels.csv", labels_frame.to_csv(index=False).encode(), "text/csv")},
+            data={"batch_id": str(batch["batch_id"])},
+        )
+        evaluated = client.post(f"/api/v1/projects/{pid}/recommendation/evaluate")
+        assert evaluated.status_code == 201, evaluated.text
+        assert evaluated.json()["action"] in {"INVESTIGATE", "RETRAIN"}
+
+        assert sent, "per-project webhook never fired"
+        assert sent[0]["url"] == "https://project-hooks.example.test/pp"
+        import json as _json
+
+        from app.services.alerts.webhook import sign_body
+
+        sig = sent[0]["headers"]["X-ModelDriftWatch-Signature"]
+        assert sig == sign_body(_json.dumps(sent[0]["payload"]).encode(), "proj-secret-1234")
+
+        deleted = client.delete(f"/api/v1/projects/{pid}/webhook-config")
+        assert deleted.status_code == 204
+        assert client.get(f"/api/v1/projects/{pid}/webhook-config").json() is None
+    Base.metadata.drop_all(engine)
+    engine.dispose()
