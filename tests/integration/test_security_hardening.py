@@ -58,8 +58,13 @@ def test_oversize_upload_rejected(env) -> None:  # type: ignore[no-untyped-def]
         f"/api/v1/projects/{pid}/reference",
         files={"file": ("big.csv", big_csv.encode(), "text/csv")},
     )
-    assert resp.status_code == 422
-    assert "exceeds" in resp.json()["error"]["message"]
+    # ASGI body limit (max_upload 1MB + 5MB overhead) fires before parsing;
+    # slightly smaller bodies still hit the ingestion cap (422) — both reject.
+    assert resp.status_code in (413, 422)
+    assert (
+        "exceeds" in resp.json()["error"]["message"]
+        or "byte limit" in resp.json()["error"]["message"]
+    )
 
 
 def test_security_headers_on_500_responses() -> None:
@@ -130,3 +135,40 @@ def test_startup_sweeps_stale_background_batches(tmp_path) -> None:  # type: ign
     finally:
         session.close()
         engine.dispose()
+
+
+def test_oversized_request_body_rejected_413(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    settings = Settings(
+        database_url=f"sqlite:///{tmp_path / 'body.db'}",
+        storage_dir=tmp_path / "storage",
+        auth_disabled=True,
+        max_upload_mb=1,  # body limit = 1MB + 5MB overhead
+    )
+    app = create_app(settings)
+    Base.metadata.create_all(app.state.engine)
+    with TestClient(app) as c:
+        resp = c.post(
+            "/api/v1/projects",
+            content=b"x" * (7 * 1024 * 1024),
+            headers={"Content-Type": "application/json"},
+        )
+        assert resp.status_code == 413
+        assert resp.headers["X-Request-ID"]
+    app.state.engine.dispose()
+
+
+def test_overlong_request_id_is_replaced(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    settings = Settings(
+        database_url=f"sqlite:///{tmp_path / 'rid.db'}",
+        storage_dir=tmp_path / "storage",
+        auth_disabled=True,
+    )
+    app = create_app(settings)
+    Base.metadata.create_all(app.state.engine)
+    with TestClient(app) as c:
+        resp = c.get("/health", headers={"X-Request-ID": "x" * 500})
+        assert resp.status_code == 200
+        assert len(resp.headers["X-Request-ID"]) == 32  # fresh uuid4 hex, not echoed
+        ok = c.get("/health", headers={"X-Request-ID": "my-trace-123"})
+        assert ok.headers["X-Request-ID"] == "my-trace-123"
+    app.state.engine.dispose()

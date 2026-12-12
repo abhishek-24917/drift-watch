@@ -72,11 +72,22 @@ def _resolve_ips(host: str, port: int) -> list[str]:
 
 
 def validate_webhook_url(url: str, settings: Settings) -> str:
-    """SSRF guard: https-only (unless opted in), no URL credentials, and every
-    resolved IP must be globally routable (rejects loopback, private,
-    link-local incl. cloud metadata 169.254.169.254, reserved, multicast,
-    unspecified). Returns the host. Raises WebhookSSRFError on any failure,
-    including DNS resolution failure (fail closed)."""
+    """Validate and return the host (see validate_and_pin)."""
+    host, _pinned_ip = validate_and_pin(url, settings)
+    return host
+
+
+def validate_and_pin(url: str, settings: Settings) -> tuple[str, str]:
+    """SSRF guard returning (host, pinned_ip) of the first resolved address.
+
+    https-only (unless opted in), no URL credentials, and every resolved IP
+    must be globally routable (rejects loopback, private, link-local incl.
+    cloud metadata 169.254.169.254, reserved, multicast, unspecified).
+    The caller connects to pinned_ip (via _PinnedIPTransport) so a DNS
+    rebinding between validation and connect cannot swap in a private IP.
+    When webhook_allow_private is set, the hostname itself is returned as
+    the pin (no IP pinning in local-dev mode). Raises WebhookSSRFError on
+    any failure, including DNS resolution failure (fail closed)."""
     parts = urlsplit(url)
     if parts.username or parts.password:
         raise WebhookSSRFError("webhook URL must not contain credentials")
@@ -89,7 +100,7 @@ def validate_webhook_url(url: str, settings: Settings) -> str:
     if not host:
         raise WebhookSSRFError("webhook URL has no host")
     if settings.webhook_allow_private:
-        return host
+        return host, host
     if host == "localhost" or host.endswith(".localhost"):
         raise WebhookSSRFError("webhook host resolves to a non-public address")
     port = parts.port or (443 if scheme == "https" else 80)
@@ -114,15 +125,51 @@ def validate_webhook_url(url: str, settings: Settings) -> str:
             or not ip.is_global
         ):
             raise WebhookSSRFError(f"webhook host resolves to a non-public address ({ip_str})")
-    return host
+    return host, ips[0]
 
 
-def _send_once(url: str, body: bytes, headers: dict[str, str], timeout: float) -> int:
+class _PinnedIPTransport(httpx.BaseTransport):
+    """Connect to the validated IP while preserving Host + TLS SNI for the
+    original hostname — defeats DNS rebinding between validation and connect."""
+
+    def __init__(self, pinned_ip: str, inner: httpx.BaseTransport | None = None) -> None:
+        self.pinned_ip = pinned_ip
+        self.inner = inner if inner is not None else httpx.HTTPTransport()
+
+    def handle_request(self, request: httpx.Request) -> httpx.Response:
+        original = request.url
+        headers = httpx.Headers(request.headers)
+        headers["host"] = str(original.host)
+        extensions = dict(request.extensions)
+        extensions["sni_hostname"] = original.host
+        pinned_url = original.copy_with(host=self.pinned_ip)
+        pinned_request = httpx.Request(
+            request.method,
+            pinned_url,
+            headers=headers,
+            content=request.content,
+            extensions=extensions,
+        )
+        return self.inner.handle_request(pinned_request)
+
+    def close(self) -> None:
+        self.inner.close()
+
+
+def _send_once(
+    url: str, body: bytes, headers: dict[str, str], timeout: float, pinned_ip: str | None = None
+) -> int:
     """One POST attempt; returns the HTTP status. Patchable in tests.
-    Redirects are never followed (an allowed host could redirect internal)."""
-    response = httpx.post(
-        url, content=body, headers=headers, timeout=timeout, follow_redirects=False
-    )
+    Redirects are never followed (an allowed host could redirect internal).
+    When pinned_ip is given, the connection goes to that validated IP."""
+    if pinned_ip:
+        transport = _PinnedIPTransport(pinned_ip)
+        with httpx.Client(transport=transport, timeout=timeout, follow_redirects=False) as client:
+            response = client.post(url, content=body, headers=headers)
+    else:
+        response = httpx.post(
+            url, content=body, headers=headers, timeout=timeout, follow_redirects=False
+        )
     return int(response.status_code)
 
 
@@ -174,26 +221,6 @@ def dispatch_webhook(
             db.commit()
             return suppressed
 
-    try:
-        validate_webhook_url(settings.webhook_url, settings)
-    except WebhookSSRFError as exc:
-        blocked = Alert(
-            project_id=project.id,
-            recommendation_id=recommendation.id,
-            level=recommendation.severity,
-            message=payload["text"],
-            channel="webhook",
-            status="failed",
-            dedupe_key=dedupe_key,
-            attempts=0,
-            last_error=f"SSRF guard: {exc}",
-            payload=payload,
-        )
-        db.add(blocked)
-        db.commit()
-        db.refresh(blocked)
-        return blocked
-
     body = json.dumps(payload).encode()
     headers = {"Content-Type": "application/json"}
     if settings.webhook_signing_secret:
@@ -206,8 +233,14 @@ def dispatch_webhook(
     for attempt in range(1, max_attempts + 1):
         attempts = attempt
         try:
+            # Re-validate + re-pin on every attempt (DNS may have changed).
+            _host, pinned_ip = validate_and_pin(settings.webhook_url, settings)
             status = _send_once(
-                settings.webhook_url, body, headers, settings.webhook_timeout_seconds
+                settings.webhook_url,
+                body,
+                headers,
+                settings.webhook_timeout_seconds,
+                pinned_ip=pinned_ip,
             )
             if 200 <= status < 300:
                 delivered = True

@@ -25,15 +25,15 @@ services:
     environment:
       DRIFTWATCH_DATABASE_URL: postgresql+psycopg://driftwatch:driftwatch@db:5432/driftwatch
       DRIFTWATCH_ALLOW_MODEL_UPLOAD: "false"
-      # Fail-closed auth: dev-only key for local compose (override via .env for anything real).
-      DRIFTWATCH_API_KEY: "dev-only-change-me-local"
-      DRIFTWATCH_AUTH_DISABLED: "false"
+      # Fail-closed auth: key comes from your .env (cp .env.example .env gives the dev key).
+      DRIFTWATCH_API_KEY: "${DRIFTWATCH_API_KEY:-}"
+      DRIFTWATCH_AUTH_DISABLED: "${DRIFTWATCH_AUTH_DISABLED:-false}"
       DRIFTWATCH_SEED_DEMO: "true"
       DRIFTWATCH_STORAGE_DIR: data/storage
     volumes:
       - storage:/app/data/storage
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     # Same boot sequence as the Dockerfile CMD (migrate → seed if enabled → serve).
     command: sh -c "modeldriftwatch db upgrade && if [ \"$$DRIFTWATCH_SEED_DEMO\" = \"true\" ]; then python scripts/seed_demo.py --if-needed || true; fi && modeldriftwatch serve --host 0.0.0.0"
 

@@ -48,3 +48,12 @@ def test_parquet_row_and_column_limits_from_metadata() -> None:
     many_cols = pd.DataFrame({"a": [1], "b": [2], "c": [3]})
     with pytest.raises(IngestionError, match="Column count"):
         read_upload(many_cols.to_parquet(index=False), "x.parquet", settings2)
+
+
+def test_cell_cap_enforced_for_csv_and_parquet() -> None:
+    frame = pd.DataFrame({"a": range(20), "b": range(20)})  # 40 cells
+    settings = Settings(max_rows=100, max_columns=10, max_cells=10)
+    with pytest.raises(IngestionError, match="Cell count"):
+        read_upload(frame.to_csv(index=False).encode(), "x.csv", settings)
+    with pytest.raises(IngestionError, match="Cell count"):
+        read_upload(frame.to_parquet(index=False), "x.parquet", settings)
