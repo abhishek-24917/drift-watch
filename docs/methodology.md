@@ -114,40 +114,53 @@ pipeline quality break → INVESTIGATE; error-stream hint → INVESTIGATE; minor
 drift → MONITOR; drift without labels → COLLECT_LABELS (+INVESTIGATE); drift with OK
 performance → MONITOR; otherwise NO_ACTION.
 
-## Measured benchmark results (Phase 9, `make benchmark`)
+## Measured benchmark results (`make benchmark`, rerun 2026-12-12)
 
-Harness: `benchmarks/run_benchmarks.py` — 8 scenarios × 5 seeds × 2,000 rows.
+Harness: `benchmarks/run_benchmarks.py` — 8 scenarios × 30 seeds × 2,000 rows
+(stationary × 100 seeds for false-alarm estimation; 310 runs per detector).
 Detectors: batch dual-gate (200-row windows vs 500-row reference), ADWIN on
 temperature, error-stream ADWIN, Isolation Forest anomaly rate (200-row windows).
-Full per-run data: `benchmarks/results/results.csv` / `summary.json`.
+Full per-run data: `benchmarks/results/results.csv` / `summary.json`
+(includes Wilson 95% CIs and per-scenario aggregates).
 
-| Detector | Detection rate (applicable scenarios) | Mean delay (rows) | Stationary false-alarm rate | Pre-injection false-alarm rate |
+| Detector | Detection rate (applicable, 95% CI) | Mean delay (rows) | Stationary FA (95% CI) |
+|---|---|---|---|
+| Batch KS+PSI dual-gate | 83.3% [77.2, 88.1] (150/180) | 149 | 0% [0, 3.7] (0/100) |
+| ADWIN (temperature) | 83.3% [77.2, 88.1] (150/180) | 98 | 0% [0, 3.7] (0/100) |
+| Error-stream ADWIN | 100% [88.6, 100] (30/30, concept scenario) | 23 | 0% [0, 3.7] (0/100) |
+| Isolation Forest rate | 80.6% [74.2, 85.7] (145/180) | 177 | 1% [0.2, 5.4] (1/100) |
+
+Per-scenario detection rates (batch / ADWIN-temp / error-ADWIN / IsolationForest):
+
+| Scenario | Batch | ADWIN | Error-ADWIN | IsoForest |
 |---|---|---|---|---|
-| Batch KS+PSI dual-gate | 83% (25/30) | 148 | 0% | 0% |
-| ADWIN (temperature) | 83% (25/30) | 96 (median 23) | 0% | 0% |
-| Error-stream ADWIN | 100% (5/5, concept scenario) | 23 | 0% | 0% |
-| Isolation Forest rate | 67% (20/30) | 180 | 20% (1/5) | 20% |
+| stationary | — | — | — | — (FA 1%) |
+| sudden_covariate | 1.00 | 1.00 | 0.00 | 0.97 |
+| gradual_covariate | 1.00 | 1.00 | 0.00 | 0.97 |
+| covariate_no_perf_loss | 1.00 | 1.00 | 0.00 | 0.97 |
+| concept_no_input_drift | 0.00 | 0.00 | 1.00 | 0.00 |
+| outlier_burst | 1.00 | 1.00 | 0.00 | 0.97 |
+| quality_unit_change | 1.00 | 1.00 | 0.00 | 0.97 |
+| missing_spike | 0.00 | 0.00 | 0.00 | 0.00 |
 
 Reading the results honestly:
 
 - **Sudden shifts** (covariate, unit change, outlier burst, covariate-without-
-  perf-loss): ADWIN detects in **23 rows** every seed; batch in 100 rows (window
+  perf-loss): ADWIN detects in ~23 rows typically; batch in 100 rows (window
   granularity); Isolation Forest usually in 100 rows. Error ADWIN correctly
   stays silent — including on `covariate_no_perf_loss`, proving drift ≠ degradation.
 - **Concept drift with no input drift**: only the error detector fires (23 rows,
-  5/5 seeds); input detectors correctly stay silent (0/5 each).
-- **Gradual drift** is slowest everywhere: ADWIN ~343–439 rows, batch 300–500,
-  Isolation Forest 500 (when detected).
-- **Missing spike is missed by every value-based detector** (0/5): KS/PSI/ADWIN
+  30/30 seeds); input detectors correctly stay silent.
+- **Gradual drift** is slowest everywhere (see summary.json per-scenario delays).
+- **Missing spike is missed by every value-based detector** (0/30): KS/PSI/ADWIN
   drop or skip NaNs, so a 30% missing-rate break is invisible to them. This is
   exactly why §3 quality checks exist — `missing_rate_change` catches it at batch
   level. Documented limitation, not hidden.
-- **Isolation Forest false-alarms** in 1/5 runs per scenario (incl. stationary):
-  with ~7 windows tested per run at p<0.01, occasional window-level flags are
-  expected; treat IF as a corroborating multivariate signal, never a sole trigger.
+- **Isolation Forest** at proper n: stationary false-alarm 1% [0.2, 5.4] (1/100) —
+  the earlier 20% figure was a 1/5 small-sample artifact. Still treat IF as a
+  corroborating multivariate signal, never a sole trigger.
 - Batch feature identification was perfect where it fired (precision/recall 1.0
-  on temperature-only monitoring; Isolation Forest 0.93 — it occasionally flags
-  the temperature feature on the concept scenario where truth is empty).
+  on temperature-only monitoring; Isolation Forest 0.987).
 
 ## Verification
 

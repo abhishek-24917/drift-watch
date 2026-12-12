@@ -178,7 +178,7 @@ def _figures(out: pd.DataFrame) -> None:
         xaxis_title="stream row",
         yaxis_title="accuracy",
     )
-    fig.write_html(OUT / "figures" / "accuracy_over_time.html", full_html=True)
+    fig.write_html(OUT / "figures" / "accuracy_over_time.html", include_plotlyjs="cdn")
 
     fig2 = go.Figure()
     fig2.add_trace(
@@ -205,7 +205,7 @@ def _figures(out: pd.DataFrame) -> None:
     for cp in KNOWN_CHANGEPOINTS:
         fig2.add_vline(x=cp, line_dash="dash", line_color="red")
     fig2.update_layout(title="INSECTS abrupt — drift signals per batch", xaxis_title="stream row")
-    fig2.write_html(OUT / "figures" / "drift_signals.html", full_html=True)
+    fig2.write_html(OUT / "figures" / "drift_signals.html", include_plotlyjs="cdn")
 
 
 if __name__ == "__main__":

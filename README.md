@@ -21,7 +21,8 @@ signals from error-stream detectors (ADWIN/DDM), and (4) measured performance
 from delayed labels, with bootstrap CIs — and it **never claims degradation
 without labels**. Statistics are implemented in NumPy/SciPy (KS, PSI,
 chi-square, Benjamini–Hochberg correction, effect-size gating, bootstrap CIs)
-and cross-checked against Evidently; River provides streaming detectors and
+and KS p-values cross-checked against Evidently's DataDriftPreset (PSI and
+chi-square are this project's own implementations — see `docs/methodology.md`); River provides streaming detectors and
 online challengers.
 
 ## Screenshots
@@ -126,15 +127,16 @@ Limitations (also tracked in `docs/ROADMAP.md`):
 
 ## Benchmarks (measured, saved in `benchmarks/results/`)
 
-8 scenarios × 5 seeds, 2,000 rows, scored against ground-truth injections
-(`make benchmark`; full table and definitions in `docs/methodology.md`):
+30 seeds per scenario (100 for stationary, for false-alarm estimation),
+2,000 rows, scored against ground-truth injections (`make benchmark`;
+full per-scenario table and definitions in `docs/methodology.md`):
 
-| Detector | Detection rate (applicable) | Mean delay (rows, applicable) | False alarms (stationary) |
+| Detector | Detection rate (applicable, 95% Wilson CI) | Mean delay (rows, applicable) | False alarms (stationary, 95% CI) |
 | --- | --- | --- | --- |
-| Batch KS+PSI dual-gate | 83.3% | 148 | 0% |
-| ADWIN (temperature) | 83.3% | 96 (median 23) | 0% |
-| Error-stream ADWIN | 100% | 23 | 0% |
-| Isolation Forest (multivariate) | 66.7% | 180 | 20% |
+| Batch KS+PSI dual-gate | 83.3% [77.2, 88.1] | 149 | 0% [0, 3.7] |
+| ADWIN (temperature) | 83.3% [77.2, 88.1] | 98 | 0% [0, 3.7] |
+| Error-stream ADWIN | 100% [88.6, 100] | 23 | 0% [0, 3.7] |
+| Isolation Forest (multivariate) | 80.6% [74.2, 85.7] | 177 | 1% [0.2, 5.4] |
 
 All value-based detectors miss missing-value spikes — quality checks catch those.
 
@@ -148,7 +150,9 @@ prediction drift in 26/36 (earlier than dataset drift), measured accuracy fell
 Reruns at delays 0/5 reproduce the outcome; a second real dataset
 (INSECTS abrupt, multiclass) shows accuracy collapsing to 0.101 mean after its
 first known changepoint with detection within one batch — plus one early
-false-ish alarm from reference staleness, documented honestly.
+false-ish alarm from reference staleness, documented honestly. Majority-class
+and retrain-on-window baselines for both streams are in the case study
+(retraining on a recent window does not beat the frozen model on either).
 Reproducible via `python docs/case-study/run_case_study.py` and
 `run_insects.py`; raw outputs and figures in `docs/case-study/`.
 
