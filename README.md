@@ -30,8 +30,8 @@ online challengers.
 
 ## Live demo
 
-- Live URL: `<LIVE_URL>` *(placeholder — the owner fills this in after deploying; see `docs/deployment.md` for durable-demo options that avoid the 30-day free-Postgres expiry)*
-- Demo GIF: `<DEMO_GIF>` *(placeholder — regenerate screenshots with `python scripts/screenshots.py` after installing Playwright; nothing is fabricated)*
+- Live URL: https://modeldriftwatch.onrender.com *(seeded demo; free tier sleeps when idle — first load may take ~1 minute to wake)*
+- Demo GIF: ![Live demo walkthrough](docs/demo.gif) *(captured from the live deployment above: seeded project overview → drift explorer → performance)*
 
 Try it seeded and locally in 3 minutes:
 
