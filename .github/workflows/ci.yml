@@ -7,6 +7,10 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      # Empty until the owner adds the CODECOV_TOKEN repo secret; the upload
+      # step below is gated on it so CI stays green either way.
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
     strategy:
       fail-fast: false
       matrix:
@@ -42,7 +46,14 @@ jobs:
       - name: Pytest (coverage gate 85%)
         env:
           DRIFTWATCH_DATABASE_URL: postgresql+psycopg://driftwatch:driftwatch@localhost:5432/driftwatch
-        run: pytest --cov=app --cov-report=term-missing
+        run: pytest --cov=app --cov-report=term-missing --cov-report=xml
+      - name: Upload coverage to Codecov
+        if: ${{ env.CODECOV_TOKEN != '' && matrix.python-version == '3.12' }}
+        uses: codecov/codecov-action@v5
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: coverage.xml
+          fail_ci_if_error: false
       - name: Alembic baseline applies to Postgres
         env:
           DRIFTWATCH_DATABASE_URL: postgresql+psycopg://driftwatch:driftwatch@localhost:5432/driftwatch
