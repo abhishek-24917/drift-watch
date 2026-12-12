@@ -31,5 +31,6 @@ and their PRs (#18–#22).
 
 ## Owner TODO
 
-- Deploy the durable demo and fill `<LIVE_URL>` / `<DEMO_GIF>` in the README
-  (options in `docs/deployment.md`).
+- ~~Deploy the durable demo and fill `<LIVE_URL>` / `<DEMO_GIF>` in the README~~
+  — done 2026-12-12: live at https://modeldriftwatch.onrender.com (Render +
+  Neon external Postgres), seeded demo verified (RETRAIN/CRITICAL).
