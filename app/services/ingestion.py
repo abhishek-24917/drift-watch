@@ -9,6 +9,7 @@ import hashlib
 import io
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -33,6 +34,31 @@ def content_hash(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+async def read_upload_capped(upload: Any, settings: Settings) -> tuple[bytes, str]:
+    """Read an UploadFile in chunks, aborting as soon as the size cap is hit.
+
+    Enforces CL size when declared and streams with a hard byte cap so an
+    oversized/chunked body is rejected during transfer, not after being
+    fully buffered and parsed.
+    """
+    max_bytes = settings.max_upload_mb * 1024 * 1024
+    filename = str(getattr(upload, "filename", "") or "")
+    size = getattr(upload, "size", None)
+    if size is not None and int(size) > max_bytes:
+        raise IngestionError(f"Upload exceeds {settings.max_upload_mb} MB limit.")
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = await upload.read(1024 * 1024)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > max_bytes:
+            raise IngestionError(f"Upload exceeds {settings.max_upload_mb} MB limit.")
+        chunks.append(chunk)
+    return b"".join(chunks), filename
+
+
 def read_upload(data: bytes, filename: str, settings: Settings) -> pd.DataFrame:
     if len(data) == 0:
         raise IngestionError("Uploaded file is empty.")
@@ -43,9 +69,25 @@ def read_upload(data: bytes, filename: str, settings: Settings) -> pd.DataFrame:
         raise IngestionError(f"Unsupported file type '{suffix or '(none)'}'. Use CSV or Parquet.")
     try:
         if suffix == ".csv":
-            frame = pd.read_csv(io.BytesIO(data))
+            # Row cap enforced during parsing (read one past the limit so the
+            # post-parse check below can reject instead of silently truncating).
+            frame = pd.read_csv(io.BytesIO(data), nrows=settings.max_rows + 1)
         else:
-            frame = pd.read_parquet(io.BytesIO(data))
+            import pyarrow.parquet as pq
+
+            pf = pq.ParquetFile(io.BytesIO(data))
+            meta = pf.metadata
+            if meta.num_rows > settings.max_rows:
+                raise IngestionError(
+                    f"Row count {meta.num_rows} exceeds limit {settings.max_rows}."
+                )
+            if len(meta.schema.names) > settings.max_columns:
+                raise IngestionError(
+                    f"Column count {len(meta.schema.names)} exceeds limit {settings.max_columns}."
+                )
+            frame = pf.read().to_pandas()
+    except IngestionError:
+        raise
     except Exception as exc:
         raise IngestionError(f"Could not parse file as {suffix[1:].upper()}: {exc}") from exc
     if frame.empty:

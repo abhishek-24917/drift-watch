@@ -22,6 +22,7 @@ from app.services.ingestion import (
     features_of_role,
     infer_feature_schema,
     read_upload,
+    read_upload_capped,
     write_parquet,
 )
 
@@ -63,9 +64,9 @@ async def upload_reference(
     feature_schema: Annotated[str | None, Form()] = None,
 ) -> ReferenceDatasetOut:
     project = get_project_or_404(db, project_id)
-    data = await file.read()
     try:
-        frame = read_upload(data, file.filename or "", settings)
+        data, filename = await read_upload_capped(file, settings)
+        frame = read_upload(data, filename, settings)
     except IngestionError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 

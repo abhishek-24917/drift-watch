@@ -178,15 +178,49 @@ def test_api_key_enforced_when_configured(tmp_path) -> None:  # type: ignore[no-
         database_url=f"sqlite:///{tmp_path / 'auth.db'}",
         storage_dir=tmp_path / "storage",
         api_key="s3cret",
+        auth_disabled=False,
     )
     app = create_app(settings)
     Base.metadata.create_all(app.state.engine)
     with TestClient(app) as c:
         denied = c.post("/api/v1/projects", json={"name": "nope"})
-        assert denied.status_code == 403
+        assert denied.status_code == 401
         allowed = c.post("/api/v1/projects", json={"name": "yes"}, headers={"X-API-Key": "s3cret"})
         assert allowed.status_code == 201
     app.state.engine.dispose()
+
+
+def test_writes_fail_closed_without_key_or_explicit_opt_out(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    # No key configured + no explicit opt-out: mutating routes reject (401).
+    settings = Settings(
+        database_url=f"sqlite:///{tmp_path / 'closed.db'}",
+        storage_dir=tmp_path / "storage",
+        api_key="",
+        auth_disabled=False,
+    )
+    app = create_app(settings)
+    Base.metadata.create_all(app.state.engine)
+    with TestClient(app) as c:
+        denied = c.post("/api/v1/projects", json={"name": "nope"})
+        assert denied.status_code == 401
+        assert "not configured" in denied.json()["error"]["message"]
+        # Reads stay available.
+        assert c.get("/api/v1/projects").status_code == 200
+    app.state.engine.dispose()
+
+    # Explicit local-dev opt-out re-opens writes deliberately.
+    settings_open = Settings(
+        database_url=f"sqlite:///{tmp_path / 'open.db'}",
+        storage_dir=tmp_path / "storage",
+        api_key="",
+        auth_disabled=True,
+    )
+    app_open = create_app(settings_open)
+    Base.metadata.create_all(app_open.state.engine)
+    with TestClient(app_open) as c:
+        allowed = c.post("/api/v1/projects", json={"name": "yes"})
+        assert allowed.status_code == 201
+    app_open.state.engine.dispose()
 
 
 def test_async_batch_upload_queues_and_completes(client: TestClient) -> None:
