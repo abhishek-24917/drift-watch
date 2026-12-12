@@ -73,7 +73,12 @@ def seed_if_needed(client: TestClient, app) -> bool:  # type: ignore[no-untyped-
 def run_seed(force: bool = False) -> int:
     settings = get_settings()
     app = create_app(settings)
-    with TestClient(app) as client:
+    # When the deployment configures DRIFTWATCH_API_KEY, write endpoints
+    # require it — including this seeder's own uploads. Present the
+    # configured key as the default header (found via the live Render
+    # deploy seeding 0 projects; the CMD's `|| true` had hidden the 403s).
+    headers = {"X-API-Key": settings.api_key} if settings.api_key else {}
+    with TestClient(app, headers=headers) as client:
         if not force and seed_if_needed(client, app):
             print(f"Demo project '{DEMO_NAME}' already seeded; skipping.")
             return 0
