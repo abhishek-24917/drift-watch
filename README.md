@@ -117,7 +117,7 @@ Limitations (also tracked in `docs/ROADMAP.md`):
 - Challengers use **numeric features only**.
 - Value-based detectors cannot see missing-value-only breaks (quality checks do); Isolation Forest false-alarms (20% stationary in benchmarks — corroborating signal only).
 - ADWIN trades sensitivity vs false alarms (`delta`); batch KS needs the effect-size gate at large n; PSI depends on bin count.
-- On the Elec2 case study, measured degradation never escalated the recommendation past INVESTIGATE — the RETRAIN rule's threshold was not crossed. Documented in `docs/case-study.md`.
+- On the Elec2 case study, two bugs initially masked measured degradation (delayed-label evaluation target; quality schema checks on non-feature columns). Both are fixed and regression-tested; see `docs/case-study.md` finding 2.
 
 ## Benchmarks (measured, saved in `benchmarks/results/`)
 
@@ -138,7 +138,8 @@ All value-based detectors miss missing-value spikes — quality checks catch tho
 [Elec2 electricity stream](docs/case-study.md): a frozen baseline streamed
 36 batches with 2-batch-delayed labels. Dataset drift fired in 29/36 batches,
 prediction drift in 26/36 (earlier than dataset drift), measured accuracy fell
-0.905 → 0.549 (min) → 0.807 — and the recommendation stayed at INVESTIGATE.
+0.905 → 0.549 (min) → 0.807 — and the recommendation escalates to RETRAIN
+(28 of 34 post-label evaluations, after two masking bugs found by this study were fixed).
 Reproducible via `python docs/case-study/run_case_study.py`; raw outputs and
 figures in `docs/case-study/`.
 

@@ -35,10 +35,19 @@ def quality_checks(
     reference: pd.DataFrame,
     current: pd.DataFrame,
     config: DriftConfig,
+    excluded_columns: frozenset[str] = frozenset(),
 ) -> list[QualityFinding]:
+    """Quality findings over feature columns only.
+
+    ``excluded_columns`` carries non-feature roles (target/prediction/id):
+    a scored batch legitimately has no ``target`` column until delayed labels
+    arrive, and ``row_key`` values legitimately fall outside the reference
+    envelope — neither is a pipeline break (issue #10: such findings fired
+    R3_quality_critical on every Elec2 batch and masked RETRAIN).
+    """
     findings: list[QualityFinding] = []
-    ref_cols = list(reference.columns)
-    cur_cols = list(current.columns)
+    ref_cols = [c for c in reference.columns if c not in excluded_columns]
+    cur_cols = [c for c in current.columns if c not in excluded_columns]
 
     missing_cols = [c for c in ref_cols if c not in cur_cols]
     extra_cols = [c for c in cur_cols if c not in ref_cols]
@@ -129,7 +138,7 @@ def quality_checks(
                 )
             )
 
-    ref_dup, cur_dup = _duplicate_rate(reference), _duplicate_rate(current)
+    ref_dup, cur_dup = _duplicate_rate(reference[ref_cols]), _duplicate_rate(current[cur_cols])
     if abs(cur_dup - ref_dup) > config.missing_rate_delta:
         findings.append(
             QualityFinding(
