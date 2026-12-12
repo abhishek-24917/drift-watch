@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "modeldriftwatch"
-version = "0.1.0"
+version = "0.2.0"
 description = "ModelDriftWatch — ML model monitoring: data/prediction/concept drift and measured performance degradation, with explainable recommendations."
 readme = "README.md"
 requires-python = ">=3.11,<3.14"
