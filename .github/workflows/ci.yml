@@ -123,7 +123,10 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[server]" pytest -c floors.txt
       - name: Smoke tests at floor versions
-        run: pytest tests/integration/test_health.py tests/integration/test_client_sdk.py -q
+        # Floor versions legitimately emit deprecations on newer Pythons; the
+        # strict warning-as-error policy stays on the main matrix. This job
+        # proves installability + functional compatibility at the floors.
+        run: pytest tests/integration/test_health.py tests/integration/test_client_sdk.py -q -W ignore::DeprecationWarning
 
   docker-build:
     runs-on: ubuntu-latest
