@@ -185,7 +185,14 @@ def compare_dataframes(
         drifted_feature_share=float(share),
         importance_weighted_drift_share=float(weighted_share),
         feature_results=results,
-        quality_findings=quality_checks(reference, current, config),
+        quality_findings=quality_checks(
+            reference,
+            current,
+            config,
+            excluded_columns=frozenset(
+                (set(reference.columns) | set(current.columns)) - set(roles)
+            ),
+        ),
         low_confidence=low_confidence,
         n_features=n_features,
         n_drifted=n_drifted,

@@ -127,3 +127,44 @@ def test_stationary_batch_no_action(client: TestClient) -> None:
     assert latest["action"] == "NO_ACTION", latest
     alerts = client.get(f"/api/v1/projects/{pid}/alerts").json()
     assert alerts == []
+
+
+def test_delayed_labels_fallback_reaches_retrain(client: TestClient) -> None:
+    """Issue #10: newest batch unlabeled (delayed labels) must not hide measured
+    degradation from the most recent labeled batch."""
+    pid = client.post(
+        "/api/v1/projects", json={"name": "rec-delayed", "task_type": "regression"}
+    ).json()["id"]
+    rng = np.random.default_rng(7)
+    client.post(
+        f"/api/v1/projects/{pid}/reference",
+        files={"file": ("ref.csv", _frame(rng).to_csv(index=False).encode(), "text/csv")},
+    )
+    # Batch 1: shifted + biased predictions; labels prove degradation.
+    degraded = _frame(rng, temp_shift=8.0, pred_bias=6.0)
+    b1 = client.post(
+        f"/api/v1/projects/{pid}/batches",
+        files={"file": ("b1.csv", degraded.to_csv(index=False).encode(), "text/csv")},
+    ).json()
+    labels = degraded[["row_key", "target"]].rename(columns={"target": "label"})
+    submitted = client.post(
+        f"/api/v1/projects/{pid}/performance/labels",
+        files={"file": ("labels.csv", labels.to_csv(index=False).encode(), "text/csv")},
+        data={"batch_id": str(b1["batch_id"])},
+    )
+    assert submitted.status_code == 201, submitted.text
+    # Batch 2: same shift, labels not arrived yet (delayed-label lag).
+    b2 = client.post(
+        f"/api/v1/projects/{pid}/batches",
+        files={
+            "file": ("b2.csv", _frame(rng, temp_shift=8.0).to_csv(index=False).encode(), "text/csv")
+        },
+    ).json()
+    assert b2["dataset_drift"] is True
+
+    evaluated = client.post(f"/api/v1/projects/{pid}/recommendation/evaluate")
+    assert evaluated.status_code == 201, evaluated.text
+    body = evaluated.json()
+    assert body["action"] == "RETRAIN", body
+    assert body["rule_id"] == "R4_drift_and_degraded"
+    assert any("delayed labels" in e.lower() for e in body["evidence"]), body["evidence"]

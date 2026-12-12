@@ -42,15 +42,44 @@ def _performance_for_run(
     current = window_from_predictions(current_rows, task_type, label=f"batch {run.batch_id}")
     n_labeled = int(len(current.y_true))
     coverage = float(n_labeled / len(current_rows)) if current_rows else 0.0
+    delayed_note: tuple[str, ...] = ()
+    source_batch_id = run.batch_id
     if n_labeled == 0:
-        return "unavailable", (), coverage, 0
+        # Delayed-label lag: the latest batch is unlabeled yet, but an older
+        # batch may already have labels. Fall back to the most recent labeled
+        # batch so measured degradation is not invisible (Elec2 case study,
+        # issue #10: RETRAIN never fired because evaluation always targeted
+        # the still-unlabeled newest batch).
+        candidates = (
+            db.query(Batch)
+            .filter_by(project_id=project.id)
+            .filter(Batch.id != run.batch_id)
+            .order_by(Batch.id.desc())
+            .all()
+        )
+        for cand in candidates:
+            cand_rows = _predictions_for_batch(db, cand.id)
+            cand_window = window_from_predictions(cand_rows, task_type, label=f"batch {cand.id}")
+            if len(cand_window.y_true) >= 1:
+                current = cand_window
+                source_batch_id = cand.id
+                current_rows = cand_rows
+                n_labeled = int(len(cand_window.y_true))
+                coverage = float(n_labeled / len(cand_rows)) if cand_rows else 0.0
+                delayed_note = (
+                    f"Labels for batch {run.batch_id} have not arrived yet; measured "
+                    f"performance uses most recent labeled batch {cand.id} (delayed labels).",
+                )
+                break
+        if n_labeled == 0:
+            return "unavailable", (), coverage, 0
 
     baseline, _ = window_from_reference(db, project.id)
     if len(baseline.y_true) == 0:
         # Fall back to the earliest other labeled batch as baseline.
         batches = db.query(Batch).filter_by(project_id=project.id).order_by(Batch.id).all()
         for cand in batches:
-            if cand.id == run.batch_id:
+            if cand.id == source_batch_id:
                 continue
             rows = _predictions_for_batch(db, cand.id)
             win = window_from_predictions(rows, task_type, label=f"batch {cand.id}")
@@ -71,7 +100,7 @@ def _performance_for_run(
         task_type=task_type,
         config=PerformanceConfig(n_bootstrap=500),
     )
-    evidence: list[str] = []
+    evidence: list[str] = [*delayed_note]
     primary = comparison.get("primary_metric", "")
     delta = (comparison.get("deltas") or {}).get(primary, {})
     if delta.get("delta") is not None:

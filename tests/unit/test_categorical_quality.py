@@ -90,3 +90,33 @@ def test_aggregate_importance_weighted_share() -> None:
     payload = result.to_dict()
     assert payload["n_drifted"] == 1
     assert payload["features"][0]["severity"] in {"none", "low", "moderate", "high"}
+
+
+def test_quality_checks_exclude_non_feature_columns() -> None:
+    # Issue #10: a scored batch has no target column yet and row_key values
+    # legitimately leave the reference envelope; neither is a pipeline break.
+    rng = _rng(9)
+    ref = pd.DataFrame(
+        {
+            "row_key": range(500),
+            "x": rng.normal(0, 1, 500),
+            "target": rng.normal(0, 1, 500),
+            "prediction": rng.normal(0, 1, 500),
+        }
+    )
+    cur = pd.DataFrame(
+        {
+            "row_key": range(500, 1000),
+            "x": rng.normal(0, 1, 500),
+            "prediction": rng.normal(0, 1, 500),
+        }
+    )
+    findings = quality_checks(
+        ref, cur, DriftConfig(), excluded_columns=frozenset({"row_key", "target", "prediction"})
+    )
+    assert not any(f.check == "schema_missing_columns" for f in findings)
+    assert not any(f.feature == "row_key" for f in findings)
+
+    # Via compare_dataframes with explicit feature roles (the API path):
+    result = compare_dataframes(ref, cur, feature_roles={"x": "numerical"}, config=DriftConfig())
+    assert not any(f.check == "schema_missing_columns" for f in result.quality_findings)
