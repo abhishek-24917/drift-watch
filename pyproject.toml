@@ -4,12 +4,12 @@ build-backend = "hatchling.build"
 
 [project]
 name = "modeldriftwatch"
-version = "0.2.0"
+dynamic = ["version"]
 description = "ModelDriftWatch — ML model monitoring: data/prediction/concept drift and measured performance degradation, with explainable recommendations."
 readme = "README.md"
 requires-python = ">=3.11,<3.14"
 license = { text = "MIT" }
-authors = [{ name = "Abhishek Jha", email = "abhishekjha2491@email.com" }]
+authors = [{ name = "Abhishek Jha", email = "abhishekjha2491@gmail.com" }]
 keywords = ["ml-monitoring", "drift-detection", "concept-drift", "model-monitoring", "mlops", "monitoring"]
 classifiers = [
     "Development Status :: 3 - Alpha",
@@ -22,43 +22,59 @@ classifiers = [
     "Topic :: Software Development :: Quality Assurance",
 ]
 
-# Core pinned deps (verified against PyPI availability, Phase 0).
-# ML libraries are in the [ml] extra until their adapter phases (see docs/decisions.md ADR-002).
+# Core deps: lower bounds (the versions this codebase was verified against)
+# with major caps. Exact deployments should use requirements.lock.
+# Server deps (fastapi/sqlalchemy/...) live in the [server] extra so a base
+# install (SDK/CLI + drift math) stays light.
 dependencies = [
-    "fastapi==0.166.0",
-    "uvicorn==0.56.0",
-    "pydantic==2.14.4",
-    "pydantic-settings==2.16.4",
-    "sqlalchemy==2.0.59",
-    "alembic==1.20.1",
-    "psycopg[binary]==3.3.10",
-    "python-multipart==0.0.34",
-    "numpy==2.3.5",
-    "pandas==2.3.3",
-    # scipy 1.18.1 requires Python >=3.12 (verified on PyPI, CI 3.11 leg
-    # 2026-12-11); 1.17.1 is the newest release supporting 3.11.
-    "scipy==1.18.1; python_version >= \"3.12\"",
-    "scipy==1.17.1; python_version < \"3.12\"",
-    "pyarrow==21.0.0",
-    "plotly==5.24.1",
-    "jinja2==3.1.6",
-    "scikit-learn==1.9.1",
-    "httpx==0.29.0",
+    "numpy>=2.3.5,<3",
+    "pandas>=2.3.3,<3",
+    # scipy 1.18.1 requires Python >=3.12 (verified on PyPI, CI 3.11 leg);
+    # 1.17.1 is the newest release supporting 3.11.
+    "scipy>=1.18.1,<3; python_version >= \"3.12\"",
+    "scipy>=1.17.1,<1.18; python_version < \"3.12\"",
+    "pyarrow>=21.0.0,<22",
+    "plotly>=5.24.1,<6",
+    "jinja2>=3.1.6,<4",
+    "scikit-learn>=1.9.1,<2",
+    "httpx>=0.29.0,<1",
 ]
 
 [project.optional-dependencies]
+server = [
+    "fastapi>=0.166.0,<1",
+    "uvicorn>=0.56.0,<1",
+    "pydantic>=2.14.4,<3",
+    "pydantic-settings>=2.16.4,<3",
+    "sqlalchemy>=2.0.59,<3",
+    "alembic>=1.20.1,<2",
+    "psycopg[binary]>=3.3.10,<4",
+    "python-multipart>=0.0.34,<0.1",
+]
 # Optional heavy ML extras (ADR-012). Core drift/performance/recommendation
 # works on a base install; these libraries are imported lazily and raise a
 # clear OptionalDependencyError (HTTP 503) when their extra is missing.
-streaming = ["river==0.27.0"]
-reports = ["evidently==0.7.23"]
-challengers = ["river==0.27.0", "lightgbm==4.7.0"]
-all = ["river==0.27.0", "evidently==0.7.23", "lightgbm==4.7.0"]
+streaming = ["river>=0.27.0,<0.28"]
+reports = ["evidently>=0.7.23,<0.8"]
+challengers = ["river>=0.27.0,<0.28", "lightgbm>=4.7.0,<5"]
+all = [
+    "fastapi>=0.166.0,<1",
+    "uvicorn>=0.56.0,<1",
+    "pydantic>=2.14.4,<3",
+    "pydantic-settings>=2.16.4,<3",
+    "sqlalchemy>=2.0.59,<3",
+    "alembic>=1.20.1,<2",
+    "psycopg[binary]>=3.3.10,<4",
+    "python-multipart>=0.0.34,<0.1",
+    "river>=0.27.0,<0.28",
+    "evidently>=0.7.23,<0.8",
+    "lightgbm>=4.7.0,<5",
+]
 dev = [
-    "pytest==9.2.0",
-    "pytest-cov==6.2.1",
-    "ruff==0.17.6",
-    "mypy==2.4.1",
+    "pytest>=9.2.0,<10",
+    "pytest-cov>=6.2.1,<7",
+    "ruff>=0.17.6,<1",
+    "mypy>=2.4.1,<3",
 ]
 
 [project.urls]
@@ -67,15 +83,18 @@ Repository = "https://github.com/abhishek-24917/modeldriftwatch"
 Issues = "https://github.com/abhishek-24917/modeldriftwatch/issues"
 
 [project.scripts]
-modeldriftwatch = "client.cli:main"
+modeldriftwatch = "modeldriftwatch.client.cli:main"
+
+[tool.hatch.version]
+path = "modeldriftwatch/__init__.py"
 
 [tool.hatch.build.targets.wheel]
-packages = ["app", "client"]
+packages = ["modeldriftwatch"]
 
 [tool.ruff]
 line-length = 100
 target-version = "py311"
-src = ["app", "tests"]
+src = ["modeldriftwatch", "tests"]
 # Notebooks are narrative walkthroughs, not linted package code (CI linted app/tests only).
 extend-exclude = ["notebooks"]
 
@@ -87,7 +106,7 @@ ignore = ["E501"]
 python_version = "3.11"
 strict = true
 warn_unreachable = true
-files = ["app"]
+files = ["modeldriftwatch/app"]
 
 [[tool.mypy.overrides]]
 module = ["river.*", "evidently.*", "lightgbm.*", "pandas", "pandas.*", "scipy", "scipy.*", "sklearn", "sklearn.*", "joblib", "plotly", "plotly.*", "pyarrow", "pyarrow.*"]
@@ -100,7 +119,7 @@ markers = ["slow: long-running test (e.g. Evidently cross-check)"]
 filterwarnings = ["error::DeprecationWarning"]
 
 [tool.coverage.run]
-source = ["app"]
+source = ["modeldriftwatch/app"]
 branch = true
 
 [tool.coverage.report]

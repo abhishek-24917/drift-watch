@@ -69,10 +69,10 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - name: Install (base only, no optional extras)
+      - name: Install (server base only, no optional ML extras)
         run: |
           python -m pip install --upgrade pip
-          pip install -e .
+          pip install -e ".[server]"
           pip install pytest==9.2.0
       - name: Optional libraries are absent
         run: |
@@ -113,7 +113,7 @@ jobs:
                "-e", "DRIFTWATCH_DATABASE_URL=sqlite:////app/data/demo.db",
                "-p", "8000:8000",
                "--entrypoint", "sh", "modeldriftwatch:ci", "-c",
-               "python -m alembic upgrade head && python scripts/seed_demo.py --force && uvicorn app.main:app --host 0.0.0.0 --port 8000"])
+               "modeldriftwatch db upgrade && python scripts/seed_demo.py --force && modeldriftwatch serve --host 0.0.0.0"])
           peak = {"mb": 0.0}
           stop = threading.Event()
           def poll():

@@ -5,10 +5,10 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
-from app.config import Settings
-from app.db.models import Base
-from app.main import create_app
 from fastapi.testclient import TestClient
+from modeldriftwatch.app.config import Settings
+from modeldriftwatch.app.db.models import Base
+from modeldriftwatch.app.main import create_app
 
 
 @pytest.fixture()
@@ -64,7 +64,7 @@ def test_oversize_upload_rejected(env) -> None:  # type: ignore[no-untyped-def]
 
 def test_security_headers_on_500_responses() -> None:
     # Pure-ASGI middleware must add headers even on the 500 error envelope.
-    from app.main import RequestIdMiddleware
+    from modeldriftwatch.app.main import RequestIdMiddleware
     from starlette.applications import Starlette
     from starlette.responses import JSONResponse
     from starlette.routing import Route
@@ -92,7 +92,7 @@ def test_security_headers_on_500_responses() -> None:
 
 
 def test_startup_sweeps_stale_background_batches(tmp_path) -> None:  # type: ignore[no-untyped-def]
-    from app.db.models import Batch, Project
+    from modeldriftwatch.app.db.models import Batch, Project
 
     settings = Settings(
         database_url=f"sqlite:///{tmp_path / 'stale.db'}",

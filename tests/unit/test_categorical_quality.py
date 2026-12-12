@@ -3,10 +3,10 @@
 import numpy as np
 import pandas as pd
 import pytest
-from app.services.drift.aggregate import compare_dataframes
-from app.services.drift.categorical import categorical_stats
-from app.services.drift.numerical import DriftConfig
-from app.services.drift.quality import quality_checks
+from modeldriftwatch.app.services.drift.aggregate import compare_dataframes
+from modeldriftwatch.app.services.drift.categorical import categorical_stats
+from modeldriftwatch.app.services.drift.numerical import DriftConfig
+from modeldriftwatch.app.services.drift.quality import quality_checks
 
 
 def _rng(seed: int) -> np.random.Generator:

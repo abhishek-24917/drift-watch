@@ -62,11 +62,11 @@ def load_insects() -> pd.DataFrame:
 
 
 def main() -> None:
-    from app.config import Settings
-    from app.db.models import Base
-    from app.main import create_app
-    from client import ModelDriftWatchClient
     from fastapi.testclient import TestClient
+    from modeldriftwatch.app.config import Settings
+    from modeldriftwatch.app.db.models import Base
+    from modeldriftwatch.app.main import create_app
+    from modeldriftwatch.client import ModelDriftWatchClient
 
     frame = load_insects()
     features = [c for c in frame.columns if c not in ("row_key", "target")]

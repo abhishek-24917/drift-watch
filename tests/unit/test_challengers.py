@@ -2,10 +2,10 @@
 
 import numpy as np
 import pandas as pd
-from app.services.incremental.evaluate import ChallengerConfig, evaluate_challenger
-from app.services.incremental.lgbm_challenger import train_window_challenger
-from app.services.incremental.river_challenger import RiverChallenger
-from app.services.performance.metrics import compute_metrics
+from modeldriftwatch.app.services.incremental.evaluate import ChallengerConfig, evaluate_challenger
+from modeldriftwatch.app.services.incremental.lgbm_challenger import train_window_challenger
+from modeldriftwatch.app.services.incremental.river_challenger import RiverChallenger
+from modeldriftwatch.app.services.performance.metrics import compute_metrics
 
 
 def _synthetic(n: int, seed: int = 0, flip_at: int | None = None):

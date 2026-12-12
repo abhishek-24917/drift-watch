@@ -109,7 +109,7 @@ One short entry per non-obvious choice. Newest last.
 
 ## ADR-013 — Client SDK uses httpx only; CLI uses argparse (2026-12-11)
 - **Context:** Pipeline integration needs a small client + CLI. Typer is available transitively via evidently, but a base install should not depend on it.
-- **Decision:** `client/` package depends only on httpx (pinned in core dependencies, since the SDK must work on a base install). CLI built on stdlib argparse for zero extra dependencies; canonical entry point `modeldriftwatch` (`[project.scripts] -> client.cli:main`).
+- **Decision:** `client/` package depends only on httpx (pinned in core dependencies, since the SDK must work on a base install). CLI built on stdlib argparse for zero extra dependencies; canonical entry point `modeldriftwatch` (`[project.scripts] -> modeldriftwatch.client.cli:main`).
 - **Consequence:** `pip install modeldriftwatch` gives a working SDK+CLI; no framework lock-in. If the CLI grows beyond ~8 commands, revisit Typer with a new ADR.
 
 ## ADR-014 — Conditional scipy pin for Python 3.11 (2026-12-11)

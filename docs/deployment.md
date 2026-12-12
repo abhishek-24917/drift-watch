@@ -54,7 +54,7 @@ file and finds the data intact).
 export DRIFTWATCH_DATABASE_URL=sqlite:///./data/demo.db   # PowerShell: $env:DRIFTWATCH_DATABASE_URL="sqlite:///./data/demo.db"
 python -m alembic upgrade head
 python scripts/seed_demo.py
-uvicorn app.main:app --host 0.0.0.0 --port 8000
+uvicorn modeldriftwatch.app.main:app --host 0.0.0.0 --port 8000
 ```
 
 Caveats, honestly: SQLite is single-writer — fine for a portfolio demo, not
@@ -76,5 +76,5 @@ provision the expiring one. The Docker CMD already runs migrations on boot.
 
 - Docker: `docker compose up --build` (Postgres + app, migrates, seeds demo, serves :8000).
 - Render: `render.yaml` Blueprint (free web + free Postgres; see README limits).
-- Local: venv + `uvicorn app.main:app` with `DRIFTWATCH_DATABASE_URL` set
+- Local: venv + `uvicorn modeldriftwatch.app.main:app` with `DRIFTWATCH_DATABASE_URL` set
   (SQLite works for local/demo use; see Phase 6 for the SQLite fallback mode).

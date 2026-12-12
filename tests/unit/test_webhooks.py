@@ -5,10 +5,10 @@ import hmac
 import json
 
 import pytest
-from app.config import Settings
-from app.db.models import Alert, Base, Project
-from app.db.models import Recommendation as RecommendationRow
-from app.services.alerts.webhook import (
+from modeldriftwatch.app.config import Settings
+from modeldriftwatch.app.db.models import Alert, Base, Project
+from modeldriftwatch.app.db.models import Recommendation as RecommendationRow
+from modeldriftwatch.app.services.alerts.webhook import (
     WebhookSSRFError,
     build_payload,
     dispatch_webhook,
@@ -22,7 +22,7 @@ from app.services.alerts.webhook import (
 def _public_dns(monkeypatch) -> None:  # type: ignore[no-untyped-def]
     """Stub DNS to a public IP so dispatch tests pass the SSRF guard."""
     monkeypatch.setattr(
-        "app.services.alerts.webhook._resolve_ips", lambda host, port: ["93.184.216.34"]
+        "modeldriftwatch.app.services.alerts.webhook._resolve_ips", lambda host, port: ["93.184.216.34"]
     )
 
 
@@ -56,7 +56,7 @@ def test_payload_is_slack_compatible_and_signed() -> None:
 
 @pytest.fixture()
 def db_session(tmp_path) -> object:  # type: ignore[no-untyped-def]
-    from app.db.session import make_engine, make_session_factory
+    from modeldriftwatch.app.db.session import make_engine, make_session_factory
 
     engine = make_engine(Settings(database_url=f"sqlite:///{tmp_path / 'w.db'}"))
     Base.metadata.create_all(engine)
@@ -107,7 +107,7 @@ def test_dispatch_sends_signed_payload_and_persists(db_session, monkeypatch) -> 
         calls.append((body, headers))
         return 200
 
-    monkeypatch.setattr("app.services.alerts.webhook._send_once", fake_send)
+    monkeypatch.setattr("modeldriftwatch.app.services.alerts.webhook._send_once", fake_send)
     project, rec = _project_and_rec(db_session)
     event = dispatch_webhook(db_session, _settings(), project, rec, "NO_ACTION")
     assert event is not None and event.status == "sent" and event.attempts == 1
@@ -123,7 +123,7 @@ def test_dispatch_suppressed_inside_cooldown(db_session, monkeypatch) -> None:  
         calls["n"] += 1
         return 200
 
-    monkeypatch.setattr("app.services.alerts.webhook._send_once", fake_send)
+    monkeypatch.setattr("modeldriftwatch.app.services.alerts.webhook._send_once", fake_send)
     project, rec = _project_and_rec(db_session)
     first = dispatch_webhook(db_session, _settings(), project, rec, "NO_ACTION")
     assert first is not None and first.status == "sent"
@@ -144,7 +144,7 @@ def test_dispatch_retries_then_persists_failure(db_session, monkeypatch) -> None
         attempts["n"] += 1
         raise RuntimeError("connection reset")
 
-    monkeypatch.setattr("app.services.alerts.webhook._send_once", flaky)
+    monkeypatch.setattr("modeldriftwatch.app.services.alerts.webhook._send_once", flaky)
     project, rec = _project_and_rec(db_session)
     event = dispatch_webhook(db_session, _settings(webhook_max_retries=3), project, rec, None)
     assert event is not None and event.status == "failed" and event.attempts == 3
@@ -170,13 +170,13 @@ def test_ssrf_guard_rejects_non_public_targets(monkeypatch) -> None:  # type: ig
     # Loopback / private / link-local (cloud metadata) resolutions rejected.
     for ip in ("127.0.0.1", "10.0.0.5", "192.168.1.1", "169.254.169.254", "::1", "fe80::1"):
         monkeypatch.setattr(
-            "app.services.alerts.webhook._resolve_ips", lambda host, port, ip=ip: [ip]
+            "modeldriftwatch.app.services.alerts.webhook._resolve_ips", lambda host, port, ip=ip: [ip]
         )
         with pytest.raises(WebhookSSRFError):
             validate_webhook_url("https://hooks.example.test/x", settings)
     # localhost name rejected without DNS.
     monkeypatch.setattr(
-        "app.services.alerts.webhook._resolve_ips", lambda host, port: ["93.184.216.34"]
+        "modeldriftwatch.app.services.alerts.webhook._resolve_ips", lambda host, port: ["93.184.216.34"]
     )
     with pytest.raises(WebhookSSRFError):
         validate_webhook_url("https://localhost/x", settings)
@@ -187,7 +187,7 @@ def test_ssrf_guard_rejects_non_public_targets(monkeypatch) -> None:  # type: ig
 
         raise socket.gaierror("nxdomain")
 
-    monkeypatch.setattr("app.services.alerts.webhook._resolve_ips", _boom)
+    monkeypatch.setattr("modeldriftwatch.app.services.alerts.webhook._resolve_ips", _boom)
     with pytest.raises(WebhookSSRFError):
         validate_webhook_url("https://hooks.example.test/x", settings)
     # Opt-ins relax explicitly.
@@ -197,7 +197,7 @@ def test_ssrf_guard_rejects_non_public_targets(monkeypatch) -> None:  # type: ig
 
 def test_dispatch_blocked_by_ssrf_guard_persists_failed(db_session, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     monkeypatch.setattr(
-        "app.services.alerts.webhook._resolve_ips", lambda host, port: ["169.254.169.254"]
+        "modeldriftwatch.app.services.alerts.webhook._resolve_ips", lambda host, port: ["169.254.169.254"]
     )
     called = {"n": 0}
 
@@ -205,7 +205,7 @@ def test_dispatch_blocked_by_ssrf_guard_persists_failed(db_session, monkeypatch)
         called["n"] += 1
         return 200
 
-    monkeypatch.setattr("app.services.alerts.webhook._send_once", fake_send)
+    monkeypatch.setattr("modeldriftwatch.app.services.alerts.webhook._send_once", fake_send)
     project, rec = _project_and_rec(db_session)
     event = dispatch_webhook(db_session, _settings(), project, rec, None)
     assert event is not None and event.status == "failed" and event.attempts == 0

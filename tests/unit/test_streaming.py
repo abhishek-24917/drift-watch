@@ -5,13 +5,13 @@ import asyncio
 import numpy as np
 import pandas as pd
 import pytest
-from app.services.streaming.adwin_monitor import (
+from modeldriftwatch.app.services.streaming.adwin_monitor import (
     ErrorStreamMonitor,
     FeatureADWINMonitor,
     StreamProcessor,
 )
-from app.services.streaming.manager import StreamManager
-from app.services.streaming.simulator import generate_scenario
+from modeldriftwatch.app.services.streaming.manager import StreamManager
+from modeldriftwatch.app.services.streaming.simulator import generate_scenario
 
 
 def test_adwin_sudden_shift_bounded_delay() -> None:

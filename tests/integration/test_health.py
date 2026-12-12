@@ -17,8 +17,8 @@ def test_ready_ok_with_db(client: TestClient) -> None:
 
 
 def test_ready_503_when_db_unavailable(tmp_path) -> None:  # type: ignore[no-untyped-def]
-    from app.config import Settings
-    from app.main import create_app
+    from modeldriftwatch.app.config import Settings
+    from modeldriftwatch.app.main import create_app
 
     bad = Settings(database_url=f"sqlite:///{tmp_path / 'missing-dir' / 'x.db'}")
     bad_app = create_app(bad)

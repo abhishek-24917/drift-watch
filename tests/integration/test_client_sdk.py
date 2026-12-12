@@ -5,12 +5,12 @@ import json
 
 import pandas as pd
 import pytest
-from app.config import Settings
-from app.db.models import Base
-from app.main import create_app
-from client import ModelDriftWatchClient, ModelDriftWatchError
-from client.cli import main as cli_main
 from fastapi.testclient import TestClient
+from modeldriftwatch.app.config import Settings
+from modeldriftwatch.app.db.models import Base
+from modeldriftwatch.app.main import create_app
+from modeldriftwatch.client import ModelDriftWatchClient, ModelDriftWatchError
+from modeldriftwatch.client.cli import main as cli_main
 
 
 def _frames() -> tuple[pd.DataFrame, pd.DataFrame]:

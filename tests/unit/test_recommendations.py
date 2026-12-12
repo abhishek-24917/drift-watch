@@ -1,6 +1,6 @@
 """Every row of the recommendation decision table (Phase 6)."""
 
-from app.services.recommend.rules import RecommendationInputs, evaluate
+from modeldriftwatch.app.services.recommend.rules import RecommendationInputs, evaluate
 
 
 def _base(**kw) -> RecommendationInputs:  # type: ignore[no-untyped-def]

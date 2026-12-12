@@ -3,9 +3,9 @@
 from collections.abc import Iterator
 
 import pytest
-from app.config import Settings
-from app.main import create_app
 from fastapi.testclient import TestClient
+from modeldriftwatch.app.config import Settings
+from modeldriftwatch.app.main import create_app
 
 
 @pytest.fixture()

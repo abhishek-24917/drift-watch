@@ -19,9 +19,9 @@ def test_seed_demo_with_api_key_configured(tmp_path) -> None:  # type: ignore[no
         "DRIFTWATCH_STORAGE_DIR": str(tmp_path / "store"),
     }
     # Migrations first (the Docker CMD does this before seeding).
-    from app.config import Settings
-    from app.db.models import Base
-    from app.db.session import make_engine
+    from modeldriftwatch.app.config import Settings
+    from modeldriftwatch.app.db.models import Base
+    from modeldriftwatch.app.db.session import make_engine
 
     engine = make_engine(Settings(database_url=db_url))
     Base.metadata.create_all(engine)
@@ -40,8 +40,8 @@ def test_seed_demo_with_api_key_configured(tmp_path) -> None:  # type: ignore[no
     assert result.returncode == 0, result.stdout[-2000:] + result.stderr[-2000:]
     assert "Demo seed complete" in result.stdout
 
-    from app.db.models import Project
-    from app.db.session import make_session_factory
+    from modeldriftwatch.app.db.models import Project
+    from modeldriftwatch.app.db.session import make_session_factory
 
     engine = make_engine(Settings(database_url=db_url))
     session = make_session_factory(engine)()

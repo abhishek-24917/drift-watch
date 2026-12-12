@@ -57,7 +57,7 @@ python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\act
 pip install -e ".[dev,all]"
 python -m alembic upgrade head        # needs DRIFTWATCH_DATABASE_URL (see .env.example)
 python scripts/seed_demo.py           # optional seeded demo
-uvicorn app.main:app --reload
+uvicorn modeldriftwatch.app.main:app --reload
 ```
 
 Base install (core monitoring only, no river/evidently/lightgbm):
@@ -66,7 +66,7 @@ Base install (core monitoring only, no river/evidently/lightgbm):
 ## SDK and CLI
 
 ```python
-from client import ModelDriftWatchClient
+from modeldriftwatch.client import ModelDriftWatchClient
 
 client = ModelDriftWatchClient("http://localhost:8000", api_key="...")  # if server sets DRIFTWATCH_API_KEY
 project = client.create_project("churn", task_type="binary")
