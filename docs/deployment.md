@@ -23,16 +23,17 @@ report builder degrades to `"available": false` for the Evidently appendix.
   process tree (base install, SQLite, `/health` only, Python 3.13.7, Windows).
   Measured by launching uvicorn from a base-only venv, waiting for `/health`,
   and summing `WorkingSet64` over the process tree.
-- **Peak RAM under seeded load (Docker, measured): 254–275 MB** — CI
-  `docker-build` job (runs 48950320770 / 48950634286) boots the image, runs
-  migrations + `seed_demo.py --force` + uvicorn in-container, and polls
-  `docker stats` every 0.5s throughout: ~165 MB after seeding, **254 MB and
-  275 MB peaks** on the two runs. The seed path
+- **Peak RAM under seeded load (Docker, measured): 254–287 MB** — CI
+  `docker-build` job (runs 48950320770 / 48950634286 / 49007148115) boots the
+  image, runs migrations + `seed_demo.py --force` + uvicorn in-container, and
+  polls `docker stats` every 0.5s throughout: ~165–173 MB after seeding,
+  **254 MB, 275 MB, and 287 MB peaks** across the runs (packaging refactor
+  re-measured at 287 MB). The seed path
   exercises reference upload, drifted batch + labels, recommendation, and
   report generation.
 
 **Does it fit a 512 MB free tier?** For the seeded-demo workload, **yes,
-measured**: peaks of 254–275 MB in Docker leave roughly half the tier free
+measured**: peaks of 254–287 MB in Docker leave roughly half the tier free
 (the 1.53 GB image size is disk, not RAM). Honest caveat: much larger batches or
 heavier reports than the demo can exceed this — peak scales with frame size.
 The optional libraries are imported lazily, so idle RSS does not include
