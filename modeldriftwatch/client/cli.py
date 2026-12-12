@@ -1,4 +1,4 @@
-"""ModelDriftWatch CLI (argparse — stdlib, no new dependency; ADR-013).
+"""ModelDriftWatch CLI (argparse — stdlib, no new dependency).
 
 Examples::
 

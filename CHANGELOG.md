@@ -36,3 +36,17 @@ All notable changes are documented here. Format follows
 
 ### Known limitations
 See `docs/ROADMAP.md` (issues #8–#11).
+
+### Baseline measurements (2026-12-11, pre-0.2.0 work)
+
+Environment: Windows, Python 3.13.7; Docker unavailable locally (CI covers
+the Docker/Postgres paths). Recorded before the 0.2.0 changes:
+
+| Command | Result |
+| --- | --- |
+| `ruff check .` (before notebook exclusion fix) | FAIL — 6 errors, all in `notebooks/` |
+| `ruff check .` (after) | PASS |
+| `mypy` | PASS (61 source files) |
+| `pytest --cov` | 102 passed, coverage 87.69% |
+| `benchmarks.run_benchmarks` | PASS in 20.7s (numbers unchanged) |
+| `docker build .` | NOT RUN locally (no Docker; CI job added later) |

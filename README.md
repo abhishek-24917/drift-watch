@@ -68,7 +68,17 @@ modeldriftwatch serve --port 8000       # or: uvicorn modeldriftwatch.app.main:a
 ```
 
 Install shapes: `pip install modeldriftwatch` (SDK/CLI + drift math, no server),
-`pip install "modeldriftwatch[server]"` (API/UI), `.[all]` (everything) — see [extras](#sdk-and-cli).
+`pip install "modeldriftwatch[server]"` (API/UI), `.[all]` (everything) — see [extras](#install-shapes).
+
+## Install shapes
+
+| Install | Provides |
+| --- | --- |
+| `pip install modeldriftwatch` | Base: SDK/CLI (httpx) + drift/performance math (numpy/pandas/scipy/sklearn) |
+| `.[server]` | + FastAPI/uvicorn/SQLAlchemy/Alembic/psycopg (the API + UI) |
+| `.[streaming]` / `.[reports]` / `.[challengers]` | + River / Evidently / River+LightGBM features |
+| `.[all]` | Server + all ML extras (what Docker installs) |
+| `.[dev]` | Test/lint/type tools (with `.[all]` for the full suite) |
 
 ## SDK and CLI
 
@@ -136,15 +146,31 @@ Limitations (also tracked in `docs/ROADMAP.md`):
 - No performance claims without labels — by design, forever.
 - Stream manager and report scheduler are **single-process** (in-memory): multi-worker deploys are detected at startup (warning) and stream starts are refused unless `DRIFTWATCH_REQUIRE_SINGLE_WORKER=false` (#8 guard; a shared-store design remains future work). Detection reads env vars only (`WEB_CONCURRENCY`/`UVICORN_WORKERS`/`GUNICORN_WORKERS`) — a bare `--workers` flag it cannot see, so set the env var to match your worker count.
 - Challengers one-hot encode categoricals (columns with >50 distinct values are dropped by design).
-- Value-based detectors cannot see missing-value-only breaks (quality checks do); Isolation Forest false-alarms (20% stationary in benchmarks — corroborating signal only).
+- Value-based detectors cannot see missing-value-only breaks (quality checks do); Isolation Forest is corroborating-signal-only (1% stationary false alarms at n=100, 95% CI [0.2, 5.4]).
 - ADWIN trades sensitivity vs false alarms (`delta`); batch KS needs the effect-size gate at large n; PSI depends on bin count.
 - On the Elec2 case study, two bugs initially masked measured degradation (delayed-label evaluation target; quality schema checks on non-feature columns). Both are fixed and regression-tested; see `docs/case-study.md` finding 2.
 
 ## Benchmarks (measured, saved in `benchmarks/results/`)
 
 30 seeds per scenario (100 for stationary, for false-alarm estimation),
-2,000 rows, scored against ground-truth injections (`make benchmark`;
-full per-scenario table and definitions in `docs/methodology.md`):
+2,000 rows. These benchmarks use **synthetic injections** — known drifts
+inserted into simulated streams and scored against ground-truth injection
+points, not real-world labels (`make benchmark`):
+
+Per-scenario detection rates (batch / ADWIN-temp / error-ADWIN / IsolationForest):
+
+| Scenario | Batch | ADWIN | Error-ADWIN | IsoForest |
+|---|---|---|---|---|
+| stationary | — | — | — | — (FA 1%) |
+| sudden_covariate | 1.00 | 1.00 | 0.00 | 0.97 |
+| gradual_covariate | 1.00 | 1.00 | 0.00 | 0.97 |
+| covariate_no_perf_loss | 1.00 | 1.00 | 0.00 | 0.97 |
+| concept_no_input_drift | 0.00 | 0.00 | 1.00 | 0.00 |
+| outlier_burst | 1.00 | 1.00 | 0.00 | 0.97 |
+| quality_unit_change | 1.00 | 1.00 | 0.00 | 0.97 |
+| missing_spike | 0.00 | 0.00 | 0.00 | 0.00 |
+
+Pooled detector summary (definitions in `docs/methodology.md`):
 
 | Detector | Detection rate (applicable, 95% Wilson CI) | Mean delay (rows, applicable) | False alarms (stationary, 95% CI) |
 | --- | --- | --- | --- |
@@ -212,7 +238,7 @@ modeldriftwatch/  Single import package: app/ (FastAPI server: api, services,
 examples/       pipeline_integration.py (scheduled-job example)
 benchmarks/     detector harness + saved results (benchmarks/results/)
 docs/           methodology, ADRs (decisions.md), architecture, deployment,
-                case-study.md + case-study/, baseline.md, ROADMAP.md
+                case-study.md + case-study/, ROADMAP.md
 scripts/        seed_demo.py, screenshots.py (Playwright, optional)
 tests/          unit / integration / e2e (SQLite-backed)
 ```
@@ -243,10 +269,12 @@ or the coverage floor to make something pass.
 
 ## Built with AI assistance
 
-This project was built with heavy assistance from AI coding tools, under human
-direction and review: every change went through branch/PR review with CI
-(tests, coverage gate, lint, type checks) before merging, and all reported
-measurements come from scripts whose outputs are saved in this repo.
+This project was built with heavy AI coding assistance: an OpenCode agent
+implemented changes from written phase instructions, landing each as a PR
+gated by CI (tests, the 85% coverage floor, lint, strict types) before
+merge. Measurements in these docs come from scripts run in this repo whose
+outputs are saved alongside. Account-level decisions and credentials
+(hosting, PyPI, API keys) were made and supplied by the repository owner.
 
 ## License
 

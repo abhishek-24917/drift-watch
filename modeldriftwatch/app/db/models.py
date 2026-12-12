@@ -2,8 +2,8 @@
 
 ``projects``. Later migrations add model versions, reference datasets,
 batches, predictions, drift runs and per-feature results.
-Later-phase tables (stream_events, performance_snapshots, challengers,
-recommendations, reports, alerts) arrive with their phases (ADR-003).
+Additional tables (stream_events, performance_snapshots, challengers,
+recommendations, reports, alerts) arrive with their features.
 
 Large raw data lives as Parquet on the storage volume; Postgres holds
 metadata + JSONB stats/config only.

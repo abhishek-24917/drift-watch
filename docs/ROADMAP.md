@@ -6,8 +6,9 @@
   are detected at startup (loud warning) and stream starts return 503 unless
   `DRIFTWATCH_REQUIRE_SINGLE_WORKER=false`; a shared-store design remains
   future work (mitigated in #8).
-- **Peak RAM scales with frame size.** Measured 254–275 MB peak under the
-  seeded-demo workload in Docker (image 1.53 GB; see `docs/deployment.md`) —
+- **Peak RAM scales with frame size.** Measured 254–287 MB peak under the
+  seeded-demo workload in Docker (measured 2026-12-12; image 1.53 GB; see
+  `docs/deployment.md`) —
   fits a 512 MB tier for that workload, but very large batches/reports can
   exceed it (#11).
 - **Challenger categoricals are capped.** Categorical features are one-hot

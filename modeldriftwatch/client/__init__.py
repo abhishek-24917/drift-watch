@@ -1,4 +1,4 @@
-"""Minimal ModelDriftWatch client (httpx only — ADR-013).
+"""Minimal ModelDriftWatch client (httpx only).
 
 Typical pipeline use::
 

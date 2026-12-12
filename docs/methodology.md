@@ -1,18 +1,17 @@
 # ModelDriftWatch Methodology
 
-> Status key: ✅ implemented (Phase 1) · 🚧 planned in a later phase (specified here so
-> later phases implement exactly this). Every number the UI shows must be traceable to
-> a definition below. Thresholds are configurable and recorded per run
-> (`config_snapshot`, Phase 2+).
+> Every section below describes implemented behavior. Every number the UI shows must
+> be traceable to a definition below. Thresholds are configurable and recorded per
+> run (`config_snapshot`).
 
 ## The four signals (never conflated)
 
 1. **Data/covariate drift** — did inputs change vs the reference?
 2. **Prediction drift** — did model outputs change?
 3. **Concept drift** — did the input→target relationship change? (provable only with
-   labels; hinted by error-stream detectors, Phase 4)
+   labels; hinted by error-stream detectors)
 4. **Measured performance degradation** — did the model actually get worse? (only with
-   delayed ground-truth labels, Phase 3)
+   delayed ground-truth labels)
 
 Data drift does **not** imply accuracy loss; accuracy can fall with no input drift
 (pure concept drift). Without labels the system says "insufficient labels" — it never
@@ -43,7 +42,7 @@ guesses degradation.
   insignificant shift; else `none`.
 - **Dataset-level:** `dataset_drift` when the drifted-feature share ≥
   `dataset_drift_share` (default 0.5). An importance-weighted share is also reported
-  (feature importances arrive with reference registration, Phase 2).
+  (feature importances computed at reference registration).
 
 Known limitation: KS is sensitive to sample size (hence the gate) and to ties in
 discrete data; PSI depends on bin count (10 by default, matching common practice).
@@ -69,45 +68,45 @@ detection (current constant while reference varied), duplicate-row rate change.
 A unit change (°C→°F) shows up here (out-of-range) and as drift — never as
 "concept drift". Quality breaks route to `INVESTIGATE` (fix pipeline), not retrain.
 
-## 4. Multivariate / unusual observations 🚧 Phase 2
+## 4. Multivariate / unusual observations ✅
 
 Isolation Forest trained once per model version on reference numerics; per-batch
 anomaly rate vs the 1st-percentile-of-reference-scores threshold, binomial test;
 per-feature z-score attribution for top anomalous rows. Catches joint shifts that
 per-feature tests miss.
 
-## 5. Prediction & label drift 🚧 Phase 2 (same machinery)
+## 5. Prediction & label drift ✅ (same machinery)
 
 The §1/§2 tests run on the prediction column (regression) or predicted-class
 distribution + mean predicted probability (classification) as a **separate** run,
 so prediction drift is never merged into the data-drift signal. Label drift likewise
 when labels exist.
 
-## 6. Streaming detection 🚧 Phase 4
+## 6. Streaming detection ✅
 
 Per-feature ADWIN (adaptive window, no fixed reference — contrast with §1's fixed
 reference window tests; both are shown and explained in the UI) and error-stream
 detectors (ADWIN + DDM/EDDM/HDDM) on delayed labels for the concept-drift signal.
 Events stream to the frontend over SSE.
 
-## 7. Performance monitoring 🚧 Phase 3
+## 7. Performance monitoring ✅
 
 Delayed labels joined by `row_key`; label coverage/delay tracked. Regression:
 MAE/RMSE/MAPE/sMAPE/R²; binary: accuracy/precision/recall/F1/ROC-AUC/log-loss/Brier;
 multiclass: accuracy/macro-F1/log-loss. Before/after comparison with bootstrap CIs
 and a significance check → "degraded / no significant change / insufficient labels".
 
-## 8. Challengers 🚧 Phase 5
+## 8. Challengers ✅
 
 Frozen champion vs River prequential challenger vs LightGBM sliding-window
 challenger; beating the champion by a margin on enough labels is RETRAIN evidence
 (naming which strategy). Never auto-promoted.
 
-## Recommendation engine 🚧 Phase 6
+## Recommendation engine ✅
 
 Ordered, unit-tested rules over all four signals + quality + streaming events +
 challenger results → action / severity / confidence / evidence / "why not" notes.
-Decision table (ordered rules R1–R11, implemented in `app/services/recommend/rules.py`):
+Decision table (ordered rules R1–R11, implemented in `modeldriftwatch/app/services/recommend/rules.py`):
 low-confidence → MONITOR; challenger beats champion → RETRAIN; critical quality break →
 INVESTIGATE; drift+degradation → RETRAIN; degradation without drift → INVESTIGATE;
 pipeline quality break → INVESTIGATE; error-stream hint → INVESTIGATE; minor low-importance
