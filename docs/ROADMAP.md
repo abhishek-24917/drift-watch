@@ -1,21 +1,21 @@
-# Roadmap
+# Roadmap & known limitations
 
-## Known limitations (issue-ready, tracked)
+## Known limitations
 
-- ~~**Single-process stream manager + report scheduler**~~ — mitigated
-  2026-12-12 (issue #8): multi-worker deployments are detected at startup
-  (loud warning) and stream starts return 503 unless
-  `DRIFTWATCH_REQUIRE_SINGLE_WORKER=false`. A shared-store design remains
-  future work; the guard makes divergence explicit instead of silent.
-  [#8](https://github.com/abhishek-24917/modeldriftwatch/issues/8)
-- ~~**Numeric-only challengers**~~ — fixed 2026-12-12 (issue #9): categorical features are one-hot encoded (cap 50 levels) into the challenger dataset.
-  [#9](https://github.com/abhishek-24917/modeldriftwatch/issues/9)
-- ~~**RETRAIN rule conservatism**~~ — fixed 2026-12-12 (issue #10): root causes were delayed-label evaluation targeting the unlabeled newest batch, and quality schema checks firing R3 on non-feature columns. Elec2 rerun: RETRAIN in 28/34 evaluations.
-  [#10](https://github.com/abhishek-24917/modeldriftwatch/issues/10)
-- ~~**Unmeasured Docker footprint**~~ — measured 2026-12-12 (issue #11):
-  image 1.53 GB (CI), peak RAM 254–275 MB under the seeded-demo workload in
-  Docker; fits a 512 MB tier for that workload (see `docs/deployment.md`).
-  [#11](https://github.com/abhishek-24917/modeldriftwatch/issues/11)
+- **Single-process stream manager + report scheduler.** Multi-worker deploys
+  are detected at startup (loud warning) and stream starts return 503 unless
+  `DRIFTWATCH_REQUIRE_SINGLE_WORKER=false`; a shared-store design remains
+  future work (mitigated in #8).
+- **Peak RAM scales with frame size.** Measured 254–275 MB peak under the
+  seeded-demo workload in Docker (image 1.53 GB; see `docs/deployment.md`) —
+  fits a 512 MB tier for that workload, but very large batches/reports can
+  exceed it (#11).
+- **Challenger categoricals are capped.** Categorical features are one-hot
+  encoded up to 50 distinct values per column; higher-cardinality columns are
+  dropped by design (#9).
+
+Fixed limitation history lives in `CHANGELOG.md`, the closed issues #8–#11,
+and their PRs (#18–#22).
 
 ## Next candidates (not committed)
 
@@ -29,13 +29,7 @@
 - PyPI publication of `modeldriftwatch` (owner decision; name checked free
   on PyPI 2026-12-11, but availability is not guaranteed until published).
 
-## Owner TODOs before v0.2.0 is announced
+## Owner TODO
 
-- ~~Rename the GitHub repo `drift-watch` → `modeldriftwatch`~~ — done
-  2026-12-11 (owner-authorized); URLs updated in pyproject/README/ROADMAP and
-  the new Pages URL verified live (200).
-- Fill `<LIVE_URL>` / `<DEMO_GIF>` in the README after deploying a durable demo.
-- ~~Complete the "How this was built" placeholders in the README~~ — owner
-  removed the section entirely instead (2026-12-12, commit `4eefe17`).
-- ~~Create the `v0.2.0` tag/release from `CHANGELOG.md`~~ — done 2026-12-11
-  (tag moved to the version-aligned commit in PR #22).
+- Deploy the durable demo and fill `<LIVE_URL>` / `<DEMO_GIF>` in the README
+  (options in `docs/deployment.md`).
