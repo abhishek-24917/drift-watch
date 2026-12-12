@@ -85,3 +85,15 @@ def test_binary_metrics_accept_string_labels() -> None:
     )
     assert metrics["accuracy"] == pytest.approx(0.8)
     assert metrics["f1"] is not None
+
+
+def test_multiclass_metrics_accept_object_dtype_int_labels() -> None:
+    # Regression (INSECTS case study): parquet-read integer labels arrive as
+    # object dtype and sklearn rejected them as "unknown" targets.
+    metrics = compute_metrics(
+        np.array([2, 3, 3, 11], dtype=object),
+        np.array([2, 3, 2, 11], dtype=object),
+        task_type="multiclass",
+    )
+    assert metrics["accuracy"] == pytest.approx(0.75)
+    assert metrics["macro_f1"] is not None

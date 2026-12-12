@@ -136,8 +136,9 @@ def compute_metrics(
     if task_type == "regression":
         return _regression_metrics(yt.astype(float), yp.astype(float))
     multiclass = task_type == "multiclass" or len(np.unique(yt)) > 2
-    if not multiclass:
-        yt, yp = _normalize_class_labels(yt, yp)
+    # Object-dtype integer labels (parquet reads) are rejected by sklearn as
+    # "unknown" targets; normalize integral labels for binary AND multiclass.
+    yt, yp = _normalize_class_labels(yt, yp)
     return _classification_metrics(yt, yp, proba, multiclass=multiclass)
 
 

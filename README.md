@@ -143,8 +143,12 @@ All value-based detectors miss missing-value spikes — quality checks catch tho
 prediction drift in 26/36 (earlier than dataset drift), measured accuracy fell
 0.905 → 0.549 (min) → 0.807 — and the recommendation escalates to RETRAIN
 (28 of 34 post-label evaluations, after two masking bugs found by this study were fixed).
-Reproducible via `python docs/case-study/run_case_study.py`; raw outputs and
-figures in `docs/case-study/`.
+Reruns at delays 0/5 reproduce the outcome; a second real dataset
+(INSECTS abrupt, multiclass) shows accuracy collapsing to 0.101 mean after its
+first known changepoint with detection within one batch — plus one early
+false-ish alarm from reference staleness, documented honestly.
+Reproducible via `python docs/case-study/run_case_study.py` and
+`run_insects.py`; raw outputs and figures in `docs/case-study/`.
 
 ## Security notes
 

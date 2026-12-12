@@ -19,8 +19,6 @@ and their PRs (#18–#22).
 
 ## Next candidates (not committed)
 
-- Multi-seed / multi-delay reruns of the Elec2 case study, plus a second
-  dataset with documented drift for comparison.
 - Coverage badge once a real reporting service is wired up (intentionally
   omitted until then — no badge theater).
 - PyPI publication of `modeldriftwatch` (owner decision; name checked free

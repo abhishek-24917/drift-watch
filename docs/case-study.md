@@ -63,13 +63,64 @@ Notebook: [`case_study.ipynb`](case-study/case_study.ipynb).
    while dataset drift kept firing (drifted share 0.714). A frozen model on a
    non-stationary stream does not degrade monotonically.
 
+## Reruns: Elec2 under different seeds/delays (2026-12-12)
+
+`run_case_study.py --seed/--delay/--out-dir` (`docs/case-study/reruns/`):
+
+| Config | Dataset drift | Prediction drift | Accuracy first → min → last | Recommendations |
+| --- | --- | --- | --- | --- |
+| seed 42, delay 2 (main run) | 29/36 | 26/36 | 0.905 → 0.549 → 0.807 | RETRAIN 28, MONITOR 3, INVESTIGATE 3 |
+| seed 7, delay 5 | 29/36 | 26/36 | 0.905 → 0.549 → 0.851 | RETRAIN 28, MONITOR 2, INVESTIGATE 1 (+5 pending) |
+| seed 123, delay 0 | 29/36 | 26/36 | 0.905 → 0.549 → 0.804 | RETRAIN 28, MONITOR 3, INVESTIGATE 5 |
+
+Honest notes: the model seed changed nothing measurable (HistGradientBoosting
+is deterministic at this scale — train accuracy identical at 0.9009), so seed
+is not a meaningful variation axis here. Delay shifts *when* labels land
+(last-labeled accuracy and the pending count), but drift detection and the
+RETRAIN outcome are delay-insensitive in this stream because the delayed-label
+fallback evaluates the most recent labeled batch.
+
+## Second dataset: INSECTS abrupt (multiclass, known changepoints)
+
+Protocol mirrors Elec2 (`docs/case-study/run_insects.py`): INSECTS
+abrupt_balanced (52,848 rows, 33 features, 6 balanced classes; Zenodo
+10.5281/zenodo.18621582), frozen HistGradientBoosting on the first 8,000 rows
+(train accuracy 0.9999), then 45 batches of 1,000 with 2-batch label delay.
+Literature-reported abrupt changepoints: 14,352 / 19,500 / 33,240 / 38,682 /
+39,510. Raw outputs: `docs/case-study/insects/`.
+
+Measured: dataset drift 30/45 batches, prediction drift 39/45, accuracy
+0.786 (first labeled) → **0.101 mean in the segment after the first
+changepoint** (min batch 0.076) → 0.782 last; recommendations RETRAIN 30,
+INVESTIGATE 13. Findings:
+
+- **Collapse is detected within one batch:** the batch containing changepoint
+  14,352 already shows prediction drift with accuracy halved (0.53, mixed
+  pre/post batch); the next batch (row 15,000) fires dataset drift with
+  accuracy 0.124. Similar ≤1–2 batch detection at 19,500 (delay 500 rows to
+  the next batch start) and 33,240 (760 rows). The close pair at
+  38,682/39,510 is not separately resolvable at 1,000-row batching in the
+  segment immediately after — drift continues firing from row 47,000.
+- **An early false-ish alarm:** dataset drift + RETRAIN fire at row 12,000,
+  *before* the first changepoint, while accuracy is still 0.787. The
+  reference is only the first 8,000 rows, so within-segment drift accumulates
+  against it — a concrete example of reference-window staleness producing
+  alerts ahead of any measured degradation (the engine still escalated
+  because older labeled batches showed significant change vs that same stale
+  reference). Worth knowing before trusting early RETRAINs.
+- **Train-window accuracy flatters the champion:** 0.9999 on train vs 0.786
+  on the first streamed labeled batch, before any changepoint — the frozen
+  model does not generalize perfectly even within the first segment.
+
 ## Honest limitations of this study
 
-- One model, one seed, one delay (2 batches). No claim generalizes beyond that.
+- One model per dataset; Elec2 seeds were inert (deterministic learner), delay
+  varied (0/2/5). No claim generalizes beyond these streams.
 - Features are River's distributed (scaled) version of the electricity data.
 - The reference window is the same first 10,000 rows the model trained on, so
   the baseline comparison is optimistic about the champion.
 - This run found (and we fixed) real bugs: binary labels submitted as CSV
   strings crashed the metrics layer (`pos_label=1` vs `'1'`, see
   `tests/unit/test_performance.py::test_binary_metrics_accept_string_labels`),
-  plus the two masking bugs in finding 2 (issue #10).
+  plus the two masking bugs in finding 2 (issue #10), plus object-dtype
+  integer labels rejected by sklearn in multiclass comparison (INSECTS run).

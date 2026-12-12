@@ -1,0 +1,33 @@
+{
+  "dataset": "INSECTS abrupt_balanced (Zenodo 10.5281/zenodo.18621582)",
+  "rows_total": 52848,
+  "train_rows": 8000,
+  "batch_rows": 1000,
+  "batches_streamed": 45,
+  "train_accuracy_on_train_window": 0.999875,
+  "batches_with_dataset_drift": 30,
+  "batches_with_prediction_drift": 39,
+  "first_accuracy": 0.786,
+  "last_accuracy": 0.782,
+  "min_accuracy": 0.076,
+  "recommendation_counts": {
+    "RETRAIN": 30,
+    "INVESTIGATE": 13,
+    "null": 2
+  },
+  "known_changepoints": [
+    14352,
+    19500,
+    33240,
+    38682,
+    39510
+  ],
+  "first_dataset_drift_at_row": 12000,
+  "drift_batches_after_each_changepoint": {
+    "14352": 28,
+    "19500": 23,
+    "33240": 11,
+    "38682": 6,
+    "39510": 6
+  }
+}
