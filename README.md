@@ -267,15 +267,6 @@ Issues and PRs welcome. Please run `make lint typecheck test` before opening
 a PR, keep commits atomic with Conventional Commits, and don't weaken tests
 or the coverage floor to make something pass.
 
-## Built with AI assistance
-
-This project was built with heavy AI coding assistance: an OpenCode agent
-implemented changes from written phase instructions, landing each as a PR
-gated by CI (tests, the 85% coverage floor, lint, strict types) before
-merge. Measurements in these docs come from scripts run in this repo whose
-outputs are saved alongside. Account-level decisions and credentials
-(hosting, PyPI, API keys) were made and supplied by the repository owner.
-
 ## License
 
 MIT — see `LICENSE`. Author: **Abhishek Jha** ([github.com/abhishek-24917](https://github.com/abhishek-24917)).
