@@ -67,6 +67,9 @@ class Settings(BaseSettings):
     max_upload_mb: int = 50
     max_rows: int = 1_000_000
     max_columns: int = 500
+    max_cells: int = Field(
+        default=50_000_000, description="Hard cap on rows*columns per upload frame."
+    )
     cors_origins: str = "*"
     report_scheduler_enabled: bool = False
     report_interval_seconds: int = 3600

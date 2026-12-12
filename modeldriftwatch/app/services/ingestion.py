@@ -109,6 +109,10 @@ def read_upload(data: bytes, filename: str, settings: Settings) -> pd.DataFrame:
                 raise IngestionError(
                     f"Column count {len(meta.schema.names)} exceeds limit {settings.max_columns}."
                 )
+            if meta.num_rows * len(meta.schema.names) > settings.max_cells:
+                raise IngestionError(
+                    f"Cell count {meta.num_rows * len(meta.schema.names)} exceeds limit {settings.max_cells}."
+                )
             frame = pf.read().to_pandas()
     except IngestionError:
         raise
@@ -120,6 +124,10 @@ def read_upload(data: bytes, filename: str, settings: Settings) -> pd.DataFrame:
         raise IngestionError(f"Row count {len(frame)} exceeds limit {settings.max_rows}.")
     if frame.shape[1] > settings.max_columns:
         raise IngestionError(f"Column count {frame.shape[1]} exceeds limit {settings.max_columns}.")
+    if len(frame) * frame.shape[1] > settings.max_cells:
+        raise IngestionError(
+            f"Cell count {len(frame) * frame.shape[1]} exceeds limit {settings.max_cells}."
+        )
     frame.columns = [str(c) for c in frame.columns]
     if len(set(frame.columns)) != len(frame.columns):
         raise IngestionError("Duplicate column names are not allowed.")

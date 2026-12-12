@@ -28,6 +28,84 @@ from modeldriftwatch.app.db.session import make_engine, make_session_factory
 logger = logging.getLogger("driftwatch")
 
 
+class _BodyTooLarge(Exception):
+    pass
+
+
+class BodySizeLimitMiddleware:
+    """Pure-ASGI request-body cap: 413 before the body is fully spooled.
+
+    Rejects by declared Content-Length up front, and counts streamed bytes
+    for chunked bodies, aborting as soon as the cap is exceeded.
+    """
+
+    def __init__(self, app: Any, max_bytes: int) -> None:
+        self.app = app
+        self.max_bytes = max_bytes
+
+    @property
+    def state(self) -> Any:
+        return self.app.state
+
+    async def __call__(self, scope: MutableMapping[str, Any], receive: Any, send: Any) -> None:
+        if scope.get("type") != "http" or scope.get("method") not in {"POST", "PUT", "PATCH"}:
+            await self.app(scope, receive, send)
+            return
+        headers = {
+            k.decode("latin1").lower(): v.decode("latin1") for k, v in scope.get("headers", [])
+        }
+        declared = headers.get("content-length", "")
+        if declared.isdigit() and int(declared) > self.max_bytes:
+            await self._send_413(scope, send)
+            return
+        total = 0
+        started = False
+
+        async def counting_receive() -> Any:
+            nonlocal total
+            message = await receive()
+            if message.get("type") == "http.request":
+                total += len(message.get("body", b""))
+                if total > self.max_bytes:
+                    raise _BodyTooLarge
+            return message
+
+        async def tracking_send(message: MutableMapping[str, Any]) -> None:
+            nonlocal started
+            if message.get("type") == "http.response.start":
+                started = True
+            await send(message)
+
+        try:
+            await self.app(scope, counting_receive, tracking_send)
+        except _BodyTooLarge:
+            if not started:
+                await self._send_413(scope, send)
+
+    async def _send_413(self, scope: MutableMapping[str, Any], send: Any) -> None:
+        request_id = scope.get("state", {}).get("request_id", uuid.uuid4().hex)
+        body = json.dumps(
+            {
+                "error": {
+                    "code": "payload_too_large",
+                    "message": f"Request body exceeds the {self.max_bytes} byte limit.",
+                    "request_id": request_id,
+                }
+            }
+        ).encode()
+        await send(
+            {
+                "type": "http.response.start",
+                "status": 413,
+                "headers": [
+                    (b"content-type", b"application/json"),
+                    (b"content-length", str(len(body)).encode()),
+                ],
+            }
+        )
+        await send({"type": "http.response.body", "body": body})
+
+
 class RequestIdMiddleware:
     """Pure-ASGI request-id + security-header middleware.
 
@@ -51,7 +129,11 @@ class RequestIdMiddleware:
         raw_headers = {
             k.decode("latin1").lower(): v.decode("latin1") for k, v in scope.get("headers", [])
         }
-        request_id = raw_headers.get("x-request-id") or uuid.uuid4().hex
+        presented = raw_headers.get("x-request-id") or ""
+        # Bound echoed ids: overlong/non-printable values are replaced, not reflected.
+        if len(presented) > 128 or not all(32 <= ord(c) < 127 for c in presented):
+            presented = ""
+        request_id = presented or uuid.uuid4().hex
         scope.setdefault("state", {})["request_id"] = request_id
         start = time.perf_counter()
         status = 500
@@ -295,7 +377,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     if frontend_dir.is_dir():
         app.mount("/", StaticFiles(directory=str(frontend_dir), html=True), name="static")
 
-    return RequestIdMiddleware(app)  # type: ignore[return-value]
+    body_limit = settings.max_upload_mb * 1024 * 1024 + 5 * 1024 * 1024
+    return RequestIdMiddleware(BodySizeLimitMiddleware(app, body_limit))  # type: ignore[return-value]
 
 
 app = create_app()
