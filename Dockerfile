@@ -3,7 +3,7 @@
 # requirements.lock (generated from the pip lockfile resolution);
 # the app itself is installed from the local source tree in the builder.
 # Python 3.12 is the canonical runtime (widest ML wheel coverage).
-FROM python:3.12-slim AS builder
+FROM python:3.13-slim AS builder
 WORKDIR /build
 COPY pyproject.toml README.md requirements.lock ./
 COPY modeldriftwatch ./modeldriftwatch
@@ -12,7 +12,7 @@ RUN python -m venv /opt/venv \
     && /opt/venv/bin/pip install --no-cache-dir -r requirements.lock \
     && /opt/venv/bin/pip install --no-cache-dir --no-deps .
 
-FROM python:3.12-slim AS runtime
+FROM python:3.13-slim AS runtime
 RUN groupadd --system appuser && useradd --system --gid appuser appuser
 WORKDIR /app
 COPY --from=builder /opt/venv /opt/venv
