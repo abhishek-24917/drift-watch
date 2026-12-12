@@ -144,7 +144,7 @@ class Batch(Base):
     source: Mapped[str] = mapped_column(String(32), nullable=False, default="upload")
     storage_path: Mapped[str] = mapped_column(String(1024), nullable=False)
     content_hash: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
-    # Queued analysis lifecycle (migration 0010): pending|processing|completed|failed.
+    # Background analysis lifecycle (migration 0010): pending|processing|completed|failed.
     status: Mapped[str] = mapped_column(
         String(32), nullable=False, default="completed", server_default="completed"
     )

@@ -5,6 +5,7 @@ caps from settings, server-generated storage filenames (client filenames are
 never used as paths), and column names are treated as untrusted labels.
 """
 
+import contextlib
 import hashlib
 import io
 from dataclasses import dataclass
@@ -50,6 +51,29 @@ async def read_upload_capped(upload: Any, settings: Settings) -> tuple[bytes, st
     total = 0
     while True:
         chunk = await upload.read(1024 * 1024)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > max_bytes:
+            raise IngestionError(f"Upload exceeds {settings.max_upload_mb} MB limit.")
+        chunks.append(chunk)
+    return b"".join(chunks), filename
+
+
+def read_upload_capped_sync(upload: Any, settings: Settings) -> tuple[bytes, str]:
+    """Synchronous twin of read_upload_capped for threadpool (def) endpoints."""
+    max_bytes = settings.max_upload_mb * 1024 * 1024
+    filename = str(getattr(upload, "filename", "") or "")
+    size = getattr(upload, "size", None)
+    if size is not None and int(size) > max_bytes:
+        raise IngestionError(f"Upload exceeds {settings.max_upload_mb} MB limit.")
+    handle = upload.file
+    with contextlib.suppress(OSError, ValueError):
+        handle.seek(0)
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = handle.read(1024 * 1024)
         if not chunk:
             break
         total += len(chunk)

@@ -190,6 +190,32 @@ def build_inputs(db: Session, project: Project, run: DriftRun) -> Recommendation
     )
 
 
+def _dispatch_webhook_background(
+    session_factory: Any,
+    settings: Any,
+    project_id: int,
+    recommendation_id: int,
+    previous_action: str | None,
+) -> None:
+    """Background webhook dispatch: own session, retry sleeps off request path."""
+    try:
+        from app.db.models import Project as _Project
+        from app.services.alerts.webhook import dispatch_webhook
+
+        session = session_factory()
+        try:
+            project = session.get(_Project, project_id)
+            rec = session.get(RecommendationRow, recommendation_id)
+            if project is not None and rec is not None:
+                dispatch_webhook(session, settings, project, rec, previous_action)
+        finally:
+            session.close()
+    except Exception:
+        logger.exception(
+            "background webhook dispatch failed for recommendation %s", recommendation_id
+        )
+
+
 def evaluate_and_persist(
     db: Session,
     project: Project,
@@ -246,7 +272,19 @@ def evaluate_and_persist(
             # Per-project URL only; the signing secret stays env-only (global).
             effective = resolved.model_copy(update={"webhook_url": config.url})
         if effective.webhook_url:
-            dispatch_webhook(db, effective, project, row, previous_action)
+            if resolved.webhook_background_dispatch:
+                import threading
+
+                from sqlalchemy.orm import sessionmaker as _sessionmaker
+
+                factory = _sessionmaker(bind=db.get_bind(), expire_on_commit=False)
+                threading.Thread(
+                    target=_dispatch_webhook_background,
+                    args=(factory, effective, project.id, row.id, previous_action),
+                    daemon=True,
+                ).start()
+            else:
+                dispatch_webhook(db, effective, project, row, previous_action)
     except Exception:
         logger.exception("webhook dispatch failed for recommendation %s", row.id)
     return row

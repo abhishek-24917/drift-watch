@@ -18,7 +18,7 @@ from app.config import Settings
 from app.db.models import Batch, PerformanceSnapshot, Prediction
 from app.deps import get_app_settings, get_db, require_api_key
 from app.schemas.performance import ComparisonOut, LabelSubmissionOut, PerformanceSnapshotOut
-from app.services.ingestion import IngestionError, read_upload, read_upload_capped
+from app.services.ingestion import IngestionError, read_upload, read_upload_capped_sync
 from app.services.performance.comparison import PerformanceConfig, WindowData, compare_windows
 from app.services.performance.metrics import compute_metrics
 from app.services.performance.windows import window_from_predictions, window_from_reference
@@ -63,7 +63,7 @@ def _refresh_snapshot(
     status_code=201,
     dependencies=[Depends(require_api_key)],
 )
-async def submit_labels(
+def submit_labels(
     project_id: int,
     db: Annotated[Session, Depends(get_db)],
     settings: Annotated[Settings, Depends(get_app_settings)],
@@ -72,7 +72,7 @@ async def submit_labels(
 ) -> LabelSubmissionOut:
     project = get_project_or_404(db, project_id)
     try:
-        data, filename = await read_upload_capped(file, settings)
+        data, filename = read_upload_capped_sync(file, settings)
         frame = read_upload(data, filename, settings)
     except IngestionError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

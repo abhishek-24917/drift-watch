@@ -15,6 +15,7 @@ configured with ``DRIFTWATCH_API_KEY`` (see README "Security notes").
 
 from __future__ import annotations
 
+import csv
 import io
 from collections.abc import Iterable, Mapping
 from pathlib import Path
@@ -119,17 +120,45 @@ class ModelDriftWatchClient:
         *,
         reference: bool = False,
         filename: str | None = None,
+        format: str = "csv",
     ) -> dict[str, Any]:
-        """Upload a reference frame (``reference=True``) or a current batch."""
+        """Upload a reference frame (``reference=True``) or a current batch.
+
+        ``frame`` may be a DataFrame (serialized per ``format``: "csv" or
+        "parquet"), a file path, or raw bytes (filename/extension preserved).
+        """
         path = (
             f"/api/v1/projects/{project_id}/reference"
             if reference
             else f"/api/v1/projects/{project_id}/batches"
         )
-        name = filename or ("reference.csv" if reference else "batch.csv")
-        if filename is None and isinstance(frame, (str, Path)):
-            name = Path(frame).name
-        files = {"file": (name, _frame_to_csv_bytes(frame), "text/csv")}
+        base_name = "reference" if reference else "batch"
+        if isinstance(frame, (bytes, bytearray, str, Path)):
+            payload = _frame_to_csv_bytes(frame)
+            name = filename or (
+                Path(frame).name if isinstance(frame, (str, Path)) else f"{base_name}.csv"
+            )
+            mime = "application/vnd.apache.parquet" if name.endswith(".parquet") else "text/csv"
+        elif format == "parquet":
+            try:
+                buffer = io.BytesIO()
+                frame.to_parquet(buffer, index=False)
+                payload = buffer.getvalue()
+            except ImportError as exc:
+                raise ModelDriftWatchError(
+                    "parquet upload needs pyarrow: pip install pyarrow, or use format='csv'"
+                ) from exc
+            name = filename or f"{base_name}.parquet"
+            mime = "application/vnd.apache.parquet"
+        elif format == "csv":
+            payload = _frame_to_csv_bytes(frame)
+            name = filename or f"{base_name}.csv"
+            mime = "text/csv"
+        else:
+            raise ModelDriftWatchError(
+                f"unsupported upload format {format!r} (use 'csv' or 'parquet')"
+            )
+        files = {"file": (name, payload, mime)}
         return self._request("POST", path, files=files, expected=(200, 201))
 
     def upload_reference(self, project_id: int, frame: Any) -> dict[str, Any]:
@@ -176,6 +205,9 @@ class ModelDriftWatchClient:
 
 
 def _labels_to_csv(pairs: Iterable[tuple[Any, Any]]) -> bytes:
-    lines = ["row_key,label"]
-    lines.extend(f"{row_key},{label}" for row_key, label in pairs)
-    return ("\n".join(lines) + "\n").encode()
+    buffer = io.StringIO()
+    writer = csv.writer(buffer, lineterminator="\n")
+    writer.writerow(["row_key", "label"])
+    for row_key, label in pairs:
+        writer.writerow([row_key, label])
+    return buffer.getvalue().encode()

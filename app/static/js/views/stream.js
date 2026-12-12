@@ -10,7 +10,14 @@ const SCENARIOS = [
 ];
 
 export async function renderStream(root, pid) {
-  root.replaceChildren(el("h1", {}, "Live stream"), projectNav(pid, "stream"));
+  root.replaceChildren(el("h1", {}, "Live stream (simulator)"), projectNav(pid, "stream"));
+  root.append(
+    el(
+      "p",
+      { class: "muted" },
+      "Simulator: rows are generated scenarios (temperature/consumption schema), not ingestion of your real event stream. Real-row streaming ingestion is not implemented."
+    )
+  );
 
   const scenarioSel = el("select", { "aria-label": "Scenario" }, SCENARIOS.map((s) => el("option", { value: s }, s)));
   const seedInput = el("input", { type: "number", value: "42", "aria-label": "Seed" });

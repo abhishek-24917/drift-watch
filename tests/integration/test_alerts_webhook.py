@@ -31,6 +31,7 @@ def webhook_client(tmp_path, monkeypatch) -> Iterator[tuple[TestClient, list[dic
         webhook_url="https://hooks.example.test/alert",
         webhook_signing_secret="test-secret",
         webhook_retry_backoff_seconds=0,
+        webhook_background_dispatch=False,
         allow_model_upload=False,
     )
     app = create_app(settings)
@@ -114,6 +115,7 @@ def test_per_project_webhook_config_and_override(tmp_path, monkeypatch) -> None:
         storage_dir=tmp_path / "store",
         webhook_signing_secret="global-secret",
         webhook_retry_backoff_seconds=0,
+        webhook_background_dispatch=False,
         allow_model_upload=False,
     )
     app = create_app(settings)
@@ -220,5 +222,71 @@ def test_webhook_config_read_requires_api_key(tmp_path) -> None:  # type: ignore
         )
         assert allowed.status_code == 200
         assert allowed.json() is None
+    Base.metadata.drop_all(engine)
+    engine.dispose()
+
+
+def test_webhook_dispatch_runs_in_background_by_default(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    import time
+
+    def fake_send(url: str, body: bytes, headers: dict[str, str], timeout: float) -> int:
+        return 200
+
+    monkeypatch.setattr("app.services.alerts.webhook._send_once", fake_send)
+    monkeypatch.setattr(
+        "app.services.alerts.webhook._resolve_ips", lambda host, port: ["93.184.216.34"]
+    )
+    settings = Settings(
+        database_url=f"sqlite:///{tmp_path / 'bg.db'}",
+        storage_dir=tmp_path / "store",
+        webhook_url="https://hooks.example.test/alert",
+        webhook_retry_backoff_seconds=0,
+        webhook_background_dispatch=True,
+        allow_model_upload=False,
+    )
+    app = create_app(settings)
+    engine = app.state.engine
+    Base.metadata.create_all(engine)
+    with TestClient(app) as client:
+        pid = client.post(
+            "/api/v1/projects", json={"name": "bg-hook", "task_type": "regression"}
+        ).json()["id"]
+        reference = pd.DataFrame(
+            {
+                "row_key": range(200),
+                "temperature": [float(i) for i in range(200)],
+                "prediction": [float(i * 2) for i in range(200)],
+                "target": [float(i * 2) for i in range(200)],
+            }
+        )
+        client.post(
+            f"/api/v1/projects/{pid}/reference",
+            files={"file": ("ref.csv", reference.to_csv(index=False).encode(), "text/csv")},
+        )
+        current = reference.copy()
+        current["temperature"] = current["temperature"] + 500.0
+        batch = client.post(
+            f"/api/v1/projects/{pid}/batches",
+            files={"file": ("cur.csv", current.to_csv(index=False).encode(), "text/csv")},
+        ).json()
+        labels = current[["row_key"]].copy()
+        labels["label"] = current["target"] + 200.0
+        client.post(
+            f"/api/v1/projects/{pid}/performance/labels",
+            files={"file": ("labels.csv", labels.to_csv(index=False).encode(), "text/csv")},
+            data={"batch_id": str(batch["batch_id"])},
+        )
+        evaluated = client.post(f"/api/v1/projects/{pid}/recommendation/evaluate")
+        assert evaluated.status_code == 201, evaluated.text
+        # Background thread delivers asynchronously: poll until the event lands.
+        deadline = time.time() + 15
+        sent_alerts = []
+        while time.time() < deadline:
+            alerts = client.get(f"/api/v1/projects/{pid}/alerts?limit=100").json()
+            sent_alerts = [a for a in alerts if a["channel"] == "webhook" and a["status"] == "sent"]
+            if sent_alerts:
+                break
+            time.sleep(0.5)
+        assert sent_alerts, "background webhook delivery never landed"
     Base.metadata.drop_all(engine)
     engine.dispose()
