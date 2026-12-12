@@ -299,7 +299,5 @@ def test_rebaseline_from_batch_with_delayed_labels(client: TestClient) -> None:
     assert current_ref["id"] == rebaselined.json()["id"]
 
     # Unknown batch -> 404.
-    missing = client.post(
-        f"/api/v1/projects/{pid}/reference/from-batch", json={"batch_id": 999999}
-    )
+    missing = client.post(f"/api/v1/projects/{pid}/reference/from-batch", json={"batch_id": 999999})
     assert missing.status_code == 404

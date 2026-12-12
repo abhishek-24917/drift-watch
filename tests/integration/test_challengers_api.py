@@ -122,12 +122,24 @@ def test_promote_with_reference_reset(client: TestClient) -> None:
     rng = np.random.default_rng(4)
     ref = client.post(
         f"/api/v1/projects/{pid}/reference",
-        files={"file": ("ref.csv", _frame(rng, 500, biased=False).to_csv(index=False).encode(), "text/csv")},
+        files={
+            "file": (
+                "ref.csv",
+                _frame(rng, 500, biased=False).to_csv(index=False).encode(),
+                "text/csv",
+            )
+        },
     )
     original_ref = ref.json()
     client.post(
         f"/api/v1/projects/{pid}/batches",
-        files={"file": ("b.csv", _frame(rng, 600, biased=True).to_csv(index=False).encode(), "text/csv")},
+        files={
+            "file": (
+                "b.csv",
+                _frame(rng, 600, biased=True).to_csv(index=False).encode(),
+                "text/csv",
+            )
+        },
     )
     run = client.post(f"/api/v1/projects/{pid}/challengers/run", json={"window_rows": 2000})
     assert run.status_code == 201, run.text
