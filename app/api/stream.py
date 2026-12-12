@@ -12,9 +12,10 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.api.helpers import get_project_or_404
+from app.config import Settings
 from app.db.models import Project, StreamEvent
 from app.db.repositories import active_model_version
-from app.deps import get_db, require_api_key
+from app.deps import get_app_settings, get_db, require_api_key
 from app.schemas.streaming import (
     SimulateRequest,
     StreamEventOut,
@@ -104,8 +105,18 @@ async def start_stream(
     payload: StreamStartRequest,
     request: Request,
     db: Annotated[Session, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
 ) -> StreamStatusOut:
     project = get_project_or_404(db, project_id)
+    if settings.require_single_worker and settings.multiworker_detected:
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Live streams require a single-worker deployment: stream state is "
+                "per-process (issue #8). Run with one worker, or set "
+                "DRIFTWATCH_REQUIRE_SINGLE_WORKER=false to accept per-worker state."
+            ),
+        )
     existing = _MANAGERS.get(project_id)
     if existing is not None and existing.status in {"running", "paused"}:
         raise HTTPException(status_code=409, detail="A stream is already active for this project.")

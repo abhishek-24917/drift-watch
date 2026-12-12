@@ -66,6 +66,15 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     stop_event = None
     task = None
     settings: Settings | None = getattr(app.state, "settings", None)
+    if settings is not None and settings.detected_worker_count() != settings.expected_workers:
+        logger.warning(
+            "worker-count mismatch: detected %s worker(s) via env, expected %s — "
+            "stream manager and report scheduler are single-process per worker "
+            "and will diverge across workers (issue #8)",
+            settings.detected_worker_count(),
+            settings.expected_workers,
+            extra={"request_id": "startup"},
+        )
     if settings is not None and settings.report_scheduler_enabled:
         import asyncio
 
