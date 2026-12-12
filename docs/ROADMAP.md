@@ -35,5 +35,7 @@
   2026-12-11 (owner-authorized); URLs updated in pyproject/README/ROADMAP and
   the new Pages URL verified live (200).
 - Fill `<LIVE_URL>` / `<DEMO_GIF>` in the README after deploying a durable demo.
-- Complete the "How this was built" placeholders in the README.
-- Create the `v0.2.0` tag/release from `CHANGELOG.md`.
+- ~~Complete the "How this was built" placeholders in the README~~ — owner
+  removed the section entirely instead (2026-12-12, commit `4eefe17`).
+- ~~Create the `v0.2.0` tag/release from `CHANGELOG.md`~~ — done 2026-12-11
+  (tag moved to the version-aligned commit in PR #22).
