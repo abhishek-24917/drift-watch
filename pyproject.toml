@@ -42,7 +42,7 @@ dependencies = [
 
 [project.optional-dependencies]
 server = [
-    "fastapi>=0.110,<1",
+    "fastapi>=0.115,<1",
     "uvicorn>=0.29,<1",
     "pydantic>=2.5,<3",
     "pydantic-settings>=2.2,<3",
@@ -58,7 +58,7 @@ streaming = ["river>=0.27.0,<0.28"]
 reports = ["evidently>=0.7.23,<0.8"]
 challengers = ["river>=0.27.0,<0.28", "lightgbm>=4.5,<5"]
 all = [
-    "fastapi>=0.110,<1",
+    "fastapi>=0.115,<1",
     "uvicorn>=0.29,<1",
     "pydantic>=2.5,<3",
     "pydantic-settings>=2.2,<3",
