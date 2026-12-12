@@ -2,6 +2,7 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 jobs:
@@ -28,8 +29,8 @@ jobs:
           --health-cmd "pg_isready -U driftwatch -d driftwatch"
           --health-interval 5s --health-timeout 3s --health-retries 10
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
@@ -40,32 +41,34 @@ jobs:
       - name: Ruff
         run: |
           ruff check .
-          ruff format --check app tests client examples
+          ruff format --check modeldriftwatch tests examples
       - name: Mypy
-        run: mypy app
+        run: mypy
       - name: Pytest (coverage gate 85%)
         env:
           DRIFTWATCH_DATABASE_URL: postgresql+psycopg://driftwatch:driftwatch@localhost:5432/driftwatch
         run: pytest --cov=modeldriftwatch.app --cov-report=term-missing --cov-report=xml
       - name: Upload coverage to Codecov
         if: ${{ env.CODECOV_TOKEN != '' && matrix.python-version == '3.12' }}
-        uses: codecov/codecov-action@v5
+        uses: codecov/codecov-action@0fb7174895f61a3b6b78fc075e0cd60383518dac # v5
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: coverage.xml
           fail_ci_if_error: false
+      - name: pip-audit
+        run: |
+          python -m pip install pip-audit
+          pip-audit
       - name: Alembic baseline applies to Postgres
         env:
           DRIFTWATCH_DATABASE_URL: postgresql+psycopg://driftwatch:driftwatch@localhost:5432/driftwatch
-        run: |
-          alembic upgrade head
-          python -c "import urllib.request,sys; print(urllib.request.urlopen('http://127.0.0.1:1/health').status)" || true
+        run: alembic upgrade head
 
   base-install:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
           cache: pip
@@ -88,7 +91,7 @@ jobs:
   docker-build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Build Docker image
         run: docker build -t modeldriftwatch:ci .
       - name: Report image size

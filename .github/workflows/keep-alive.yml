@@ -4,8 +4,10 @@ name: Keep demo awake
 # after ~15 minutes idle (cold start can exceed 2 minutes — first-hit
 # timeouts observed 2026-12-12). This scheduled ping every 10 minutes
 # keeps it warm within the 750 instance-hours/month free allowance.
+# It hits /ready (DB-checked) and FAILS VISIBLY if the demo never answers,
+# so a dead demo shows up as a red scheduled run instead of silent rot.
 # GitHub cron is best-effort (may delay); a dedicated uptime monitor is
-# the stricter alternative. Failures here never fail anything else.
+# the stricter alternative.
 on:
   schedule:
     - cron: "*/10 * * * *"
@@ -15,15 +17,15 @@ jobs:
   ping:
     runs-on: ubuntu-latest
     steps:
-      - name: Ping live demo health endpoint
+      - name: Ping live demo readiness endpoint
         run: |
           for attempt in 1 2 3 4 5 6; do
-            if curl -fsS --max-time 30 https://modeldriftwatch.onrender.com/health; then
-              echo "demo awake (attempt $attempt)"
+            if curl -fsS --max-time 30 https://modeldriftwatch.onrender.com/ready; then
+              echo "demo ready (attempt $attempt)"
               exit 0
             fi
             echo "attempt $attempt: still waking, retrying in 20s"
             sleep 20
           done
-          echo "demo did not answer within ~4 minutes (may still be booting)"
-          exit 0
+          echo "demo /ready did not return 200 within ~4 minutes" >&2
+          exit 1

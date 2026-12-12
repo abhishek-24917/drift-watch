@@ -39,6 +39,11 @@ heavier reports than the demo can exceed this — peak scales with frame size.
 The optional libraries are imported lazily, so idle RSS does not include
 river/evidently/lightgbm.
 
+## Health endpoints
+
+- `/health` is **liveness only** — it returns `{"status":"ok"}` without touching the database (safe for load-balancer liveness probes, useless for detecting a dead DB).
+- `/ready` runs `SELECT 1` and returns 503 `not_ready` when the database is unreachable — use it for readiness probes and uptime monitors (the keep-alive workflow pings `/ready`).
+
 ## Durable demo: escaping the 30-day Postgres expiry
 
 The Render Blueprint's free Postgres expires 30 days after creation. Two
