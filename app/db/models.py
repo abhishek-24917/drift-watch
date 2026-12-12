@@ -67,7 +67,7 @@ class ProjectWebhookConfig(Base):
         index=True,
     )
     url: Mapped[str] = mapped_column(String(1024), nullable=False)
-    signing_secret: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    # Signing secrets are env-only by design (never stored per-project).
     enabled: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default="true"
     )

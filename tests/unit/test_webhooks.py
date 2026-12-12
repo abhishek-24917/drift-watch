@@ -9,11 +9,21 @@ from app.config import Settings
 from app.db.models import Alert, Base, Project
 from app.db.models import Recommendation as RecommendationRow
 from app.services.alerts.webhook import (
+    WebhookSSRFError,
     build_payload,
     dispatch_webhook,
     is_escalation,
     sign_body,
+    validate_webhook_url,
 )
+
+
+@pytest.fixture(autouse=True)
+def _public_dns(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """Stub DNS to a public IP so dispatch tests pass the SSRF guard."""
+    monkeypatch.setattr(
+        "app.services.alerts.webhook._resolve_ips", lambda host, port: ["93.184.216.34"]
+    )
 
 
 def test_escalation_matrix() -> None:
@@ -148,3 +158,56 @@ def test_dispatch_noop_without_escalation_or_url(db_session) -> None:  # type: i
     assert db_session.query(Alert).filter_by(channel="webhook").count() == 0
     project2, rec2 = _project_and_rec(db_session, name="p2")
     assert dispatch_webhook(db_session, _settings(webhook_url=""), project2, rec2, None) is None
+
+
+def test_ssrf_guard_rejects_non_public_targets(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    settings = _settings()
+    # http rejected by default; credentials in URL rejected.
+    with pytest.raises(WebhookSSRFError):
+        validate_webhook_url("http://hooks.example.test/x", settings)
+    with pytest.raises(WebhookSSRFError):
+        validate_webhook_url("https://user:pass@hooks.example.test/x", settings)
+    # Loopback / private / link-local (cloud metadata) resolutions rejected.
+    for ip in ("127.0.0.1", "10.0.0.5", "192.168.1.1", "169.254.169.254", "::1", "fe80::1"):
+        monkeypatch.setattr(
+            "app.services.alerts.webhook._resolve_ips", lambda host, port, ip=ip: [ip]
+        )
+        with pytest.raises(WebhookSSRFError):
+            validate_webhook_url("https://hooks.example.test/x", settings)
+    # localhost name rejected without DNS.
+    monkeypatch.setattr(
+        "app.services.alerts.webhook._resolve_ips", lambda host, port: ["93.184.216.34"]
+    )
+    with pytest.raises(WebhookSSRFError):
+        validate_webhook_url("https://localhost/x", settings)
+
+    # DNS failure fails closed.
+    def _boom(host: str, port: int) -> list[str]:
+        import socket
+
+        raise socket.gaierror("nxdomain")
+
+    monkeypatch.setattr("app.services.alerts.webhook._resolve_ips", _boom)
+    with pytest.raises(WebhookSSRFError):
+        validate_webhook_url("https://hooks.example.test/x", settings)
+    # Opt-ins relax explicitly.
+    relaxed = _settings(webhook_allow_http=True, webhook_allow_private=True)
+    assert validate_webhook_url("http://localhost:9000/x", relaxed) == "localhost"
+
+
+def test_dispatch_blocked_by_ssrf_guard_persists_failed(db_session, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setattr(
+        "app.services.alerts.webhook._resolve_ips", lambda host, port: ["169.254.169.254"]
+    )
+    called = {"n": 0}
+
+    def fake_send(url: str, body: bytes, headers: dict[str, str], timeout: float) -> int:
+        called["n"] += 1
+        return 200
+
+    monkeypatch.setattr("app.services.alerts.webhook._send_once", fake_send)
+    project, rec = _project_and_rec(db_session)
+    event = dispatch_webhook(db_session, _settings(), project, rec, None)
+    assert event is not None and event.status == "failed" and event.attempts == 0
+    assert "SSRF guard" in (event.last_error or "")
+    assert called["n"] == 0

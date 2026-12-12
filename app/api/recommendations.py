@@ -101,28 +101,31 @@ def acknowledge_alert(
     return alert
 
 
-def _webhook_out(config: ProjectWebhookConfig) -> WebhookConfigOut:
-    secret = config.signing_secret
-    preview = (
-        ("••••" + secret[-4:]) if secret and len(secret) >= 4 else ("••••" if secret else None)
-    )
+def _webhook_out(config: ProjectWebhookConfig, settings: Settings) -> WebhookConfigOut:
+    from urllib.parse import urlsplit
+
     return WebhookConfigOut(
         project_id=config.project_id,
-        url=config.url,
+        host=urlsplit(config.url).hostname or "",
         enabled=config.enabled,
-        has_signing_secret=bool(secret),
-        signing_secret_preview=preview,
+        has_secret=bool(settings.webhook_signing_secret),
         updated_at=config.updated_at,
     )
 
 
-@router.get("/webhook-config", response_model=WebhookConfigOut | None)
+@router.get(
+    "/webhook-config",
+    response_model=WebhookConfigOut | None,
+    dependencies=[Depends(require_api_key)],
+)
 def get_webhook_config(
-    project_id: int, db: Annotated[Session, Depends(get_db)]
+    project_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
 ) -> WebhookConfigOut | None:
     get_project_or_404(db, project_id)
     config = db.query(ProjectWebhookConfig).filter_by(project_id=project_id).first()
-    return _webhook_out(config) if config is not None else None
+    return _webhook_out(config, settings) if config is not None else None
 
 
 @router.put(
@@ -134,24 +137,29 @@ def put_webhook_config(
     project_id: int,
     payload: WebhookConfigIn,
     db: Annotated[Session, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
 ) -> WebhookConfigOut:
+    from app.services.alerts.webhook import WebhookSSRFError, validate_webhook_url
+
     get_project_or_404(db, project_id)
+    try:
+        validate_webhook_url(payload.url, settings)
+    except WebhookSSRFError as exc:
+        raise HTTPException(status_code=422, detail=f"Rejected webhook URL: {exc}") from exc
     config = db.query(ProjectWebhookConfig).filter_by(project_id=project_id).first()
     if config is None:
         config = ProjectWebhookConfig(
             project_id=project_id,
             url=payload.url,
-            signing_secret=payload.signing_secret,
             enabled=payload.enabled,
         )
         db.add(config)
     else:
         config.url = payload.url
-        config.signing_secret = payload.signing_secret
         config.enabled = payload.enabled
     db.commit()
     db.refresh(config)
-    return _webhook_out(config)
+    return _webhook_out(config, settings)
 
 
 @router.delete("/webhook-config", status_code=204, dependencies=[Depends(require_api_key)])
