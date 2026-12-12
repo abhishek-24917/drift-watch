@@ -46,7 +46,7 @@ jobs:
       - name: Pytest (coverage gate 85%)
         env:
           DRIFTWATCH_DATABASE_URL: postgresql+psycopg://driftwatch:driftwatch@localhost:5432/driftwatch
-        run: pytest --cov=app --cov-report=term-missing --cov-report=xml
+        run: pytest --cov=modeldriftwatch.app --cov-report=term-missing --cov-report=xml
       - name: Upload coverage to Codecov
         if: ${{ env.CODECOV_TOKEN != '' && matrix.python-version == '3.12' }}
         uses: codecov/codecov-action@v5
