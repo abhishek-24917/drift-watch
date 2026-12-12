@@ -30,6 +30,7 @@ from app.services.incremental.dataset import collect_labeled_dataset
 from app.services.incremental.evaluate import ChallengerConfig, evaluate_challenger
 from app.services.incremental.lgbm_challenger import train_window_challenger
 from app.services.incremental.river_challenger import RiverChallenger
+from app.services.ingestion import features_of_role
 from app.services.performance.metrics import PRIMARY_METRIC, compute_metrics
 
 router = APIRouter(prefix="/projects/{project_id}/challengers", tags=["challengers"])
@@ -220,8 +221,10 @@ def promote_challenger(
     project_id: int,
     snapshot_id: int,
     db: Annotated[Session, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+    reset_reference: Annotated[bool, Query()] = False,
 ) -> ModelVersion:
-    get_project_or_404(db, project_id)
+    project_row = get_project_or_404(db, project_id)
     snapshot = db.get(ChallengerSnapshot, snapshot_id)
     if snapshot is None or snapshot.project_id != project_id:
         raise HTTPException(
@@ -255,4 +258,49 @@ def promote_challenger(
     db.add(promoted)
     db.commit()
     db.refresh(promoted)
+    if reset_reference:
+        _reset_reference_after_promotion(db, settings, project_row, promoted)
     return promoted
+
+
+def _reset_reference_after_promotion(
+    db: Session, settings: Settings, project: Any, promoted: ModelVersion
+) -> None:
+    """Optional re-baseline on promotion: register the most recent labeled
+    batch as the new reference under the promoted model. Best-effort: the
+    promotion itself has already committed, so failures only log."""
+    import logging
+
+    try:
+        from app.api.datasets import _register_reference, frame_from_batch
+        from app.db.models import Batch
+
+        schema: dict[str, str] = promoted.feature_schema or {}
+        if not schema:
+            logging.getLogger(__name__).warning(
+                "reset_reference skipped: promoted model has no feature_schema"
+            )
+            return
+        batches = db.query(Batch).filter_by(project_id=project.id).order_by(Batch.id.desc()).all()
+        for batch in batches:
+            frame = frame_from_batch(db, batch, schema)
+            target_cols = features_of_role(schema, "target")
+            if not target_cols:
+                continue
+            if target_cols[0] not in frame.columns or frame[target_cols[0]].isna().all():
+                continue
+            _register_reference(
+                db,
+                settings,
+                project,
+                frame,
+                raw_bytes=None,
+                model_version_id=promoted.id,
+                schema_override=schema,
+            )
+            return
+        logging.getLogger(__name__).warning(
+            "reset_reference: no labeled batch available for project %s", project.id
+        )
+    except Exception:
+        logging.getLogger(__name__).exception("reset_reference after promotion failed")

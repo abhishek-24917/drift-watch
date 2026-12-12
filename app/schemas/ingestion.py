@@ -32,6 +32,10 @@ class ReferenceDatasetOut(BaseModel):
     has_isolation_forest: bool = False
 
 
+class RebaselineRequest(BaseModel):
+    batch_id: int
+
+
 class BatchOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

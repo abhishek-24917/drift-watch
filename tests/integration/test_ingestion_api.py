@@ -262,3 +262,44 @@ def test_async_batch_upload_queues_and_completes(client: TestClient) -> None:
     other = _create_project(client, name="async-other")
     missing = client.get(f"/api/v1/projects/{other}/batches/{body['batch_id']}")
     assert missing.status_code == 404
+
+
+def test_rebaseline_from_batch_with_delayed_labels(client: TestClient) -> None:
+    pid = _create_project(client, name="rebaseline-project")
+    rng = np.random.default_rng(21)
+    ref = client.post(
+        f"/api/v1/projects/{pid}/reference",
+        files={"file": ("ref.csv", _csv_bytes(_make_frame(rng)), "text/csv")},
+    )
+    assert ref.status_code == 201, ref.text
+    original_ref_id = ref.json()["id"]
+
+    # Batch scored WITHOUT target in its parquet; labels arrive delayed via DB.
+    scored = _make_frame(rng, temp_shift=4.0)
+    batch = client.post(
+        f"/api/v1/projects/{pid}/batches",
+        files={"file": ("b.csv", _csv_bytes(scored.drop(columns=["target"])), "text/csv")},
+    )
+    assert batch.status_code == 201, batch.text
+    labels = scored[["row_key", "target"]].rename(columns={"target": "label"})
+    submitted = client.post(
+        f"/api/v1/projects/{pid}/performance/labels",
+        files={"file": ("labels.csv", _csv_bytes(labels), "text/csv")},
+        data={"batch_id": str(batch.json()["batch_id"])},
+    )
+    assert submitted.status_code == 201, submitted.text
+
+    rebaselined = client.post(
+        f"/api/v1/projects/{pid}/reference/from-batch",
+        json={"batch_id": batch.json()["batch_id"]},
+    )
+    assert rebaselined.status_code == 201, rebaselined.text
+    assert rebaselined.json()["id"] != original_ref_id
+    current_ref = client.get(f"/api/v1/projects/{pid}/reference").json()
+    assert current_ref["id"] == rebaselined.json()["id"]
+
+    # Unknown batch -> 404.
+    missing = client.post(
+        f"/api/v1/projects/{pid}/reference/from-batch", json={"batch_id": 999999}
+    )
+    assert missing.status_code == 404

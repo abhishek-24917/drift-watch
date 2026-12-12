@@ -114,6 +114,36 @@ def test_challenger_run_without_labels_is_insufficient(client: TestClient) -> No
     assert all(c["beats_champion"] is False for c in body["challengers"])
 
 
+def test_promote_with_reference_reset(client: TestClient) -> None:
+    project = client.post(
+        "/api/v1/projects", json={"name": "promote-reset", "task_type": "regression"}
+    )
+    pid = project.json()["id"]
+    rng = np.random.default_rng(4)
+    ref = client.post(
+        f"/api/v1/projects/{pid}/reference",
+        files={"file": ("ref.csv", _frame(rng, 500, biased=False).to_csv(index=False).encode(), "text/csv")},
+    )
+    original_ref = ref.json()
+    client.post(
+        f"/api/v1/projects/{pid}/batches",
+        files={"file": ("b.csv", _frame(rng, 600, biased=True).to_csv(index=False).encode(), "text/csv")},
+    )
+    run = client.post(f"/api/v1/projects/{pid}/challengers/run", json={"window_rows": 2000})
+    assert run.status_code == 201, run.text
+    snapshot_id = run.json()["challengers"][0]["snapshot_id"]
+    if not run.json()["challengers"][0].get("snapshot_id"):
+        snapshot_id = client.get(f"/api/v1/projects/{pid}/challengers").json()[0]["id"]
+
+    promoted = client.post(
+        f"/api/v1/projects/{pid}/challengers/{snapshot_id}/promote?reset_reference=true"
+    )
+    assert promoted.status_code == 201, promoted.text
+    current_ref = client.get(f"/api/v1/projects/{pid}/reference").json()
+    assert current_ref is not None
+    assert current_ref["id"] != original_ref["id"]
+
+
 def test_challengers_use_categorical_features(client: TestClient) -> None:
     """Issue #9: categorical features are one-hot encoded into the challenger
     dataset instead of being dropped."""
