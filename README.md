@@ -110,7 +110,8 @@ recommendation rules with *why-not* notes; HTML/JSON reports; webhook alerts
 on escalation to INVESTIGATE/RETRAIN (HMAC-signed, retried, deduped;
 per-project URLs/secrets via `PUT /projects/{id}/webhook-config`, global env
 webhook as fallback);
-optional [streaming]/[reports]/[challengers] extras so the core install is light.
+optional [streaming]/[reports]/[challengers] extras so the core install is light;
+opt-in queued batch analysis (`?async=true`, poll batch status) for very large frames.
 
 Limitations (also tracked in `docs/ROADMAP.md`):
 
