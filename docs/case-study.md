@@ -112,6 +112,36 @@ INVESTIGATE 13. Findings:
   on the first streamed labeled batch, before any changepoint — the frozen
   model does not generalize perfectly even within the first segment.
 
+## Majority baseline & retrain-on-window recovery (both datasets)
+
+Standalone analysis (`docs/case-study/recovery_analysis.py`, outputs in
+`recovery_results.json` + `recovery/*.csv`): always-predict-majority baseline,
+and a recovery model retrained every batch on the most recent 8–10k rows whose
+labels would have arrived under the 2-batch delay.
+
+| Dataset | Majority (mean acc) | Frozen (mean acc) | Retrain-on-window (mean acc) |
+| --- | --- | --- | --- |
+| Elec2 | 0.576 | 0.733 | 0.722 (last batch 0.843 vs frozen 0.807) |
+| INSECTS | 0.161 (≈ chance 0.167) | 0.551 | 0.484 (last batch 0.232) |
+
+Findings:
+
+- **INSECTS below-chance accuracy is real, not an encoding bug.** The frozen
+  model's mean accuracy in the segment after the first changepoint is 0.101 —
+  below both chance (0.167) and the majority baseline (~0.16). The same
+  label/prediction pipeline scores 0.73–0.79 before that changepoint, so a
+  label permutation bug would have collapsed accuracy everywhere, not just
+  after a temperature jump. Mechanism: the temperature shift moves each
+  species' wingbeat features into other classes' regions, so the frozen
+  classifier is *systematically* wrong — worse than guessing.
+- **Retraining on a recent window does not recover either stream.**
+  Elec2: recovery ≈ frozen on average (0.722 vs 0.733), better only on the
+  last batch. INSECTS: recovery is *worse* than frozen (0.484 vs 0.551) —
+  a sliding window spanning a changepoint (plus 2-batch label delay) trains
+  on a mixture of concepts and compromises between them. "Just retrain" is
+  not a generic fix; *when* and *on what window* matters, which is why this
+  tool recommends RETRAIN with evidence rather than auto-retraining.
+
 ## Honest limitations of this study
 
 - One model per dataset; Elec2 seeds were inert (deterministic learner), delay
