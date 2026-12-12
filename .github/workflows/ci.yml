@@ -82,3 +82,51 @@ jobs:
         run: docker build -t modeldriftwatch:ci .
       - name: Report image size
         run: docker images modeldriftwatch:ci --format '{{.Repository}}:{{.Tag}} {{.Size}}'
+      - name: Measure peak RAM under seeded demo load
+        run: |
+          python3 - <<'PY'
+          import subprocess, threading, time, urllib.request
+
+          def run(cmd, **kw):
+              return subprocess.run(cmd, capture_output=True, text=True, **kw)
+
+          def mem_mb():
+              r = run(["docker", "stats", "--no-stream", "--format", "{{.MemUsage}}", "mdw-peak"])
+              if r.returncode != 0 or "/" not in r.stdout:
+                  return 0.0
+              first = r.stdout.strip().split("/")[0].strip()
+              val = float(first.rstrip("MiBGiB"))
+              return val * 1024 if first.endswith("GiB") else val
+
+          run(["docker", "run", "-d", "--name", "mdw-peak",
+               "-e", "DRIFTWATCH_DATABASE_URL=sqlite:////app/data/demo.db",
+               "-p", "8000:8000",
+               "--entrypoint", "sh", "modeldriftwatch:ci", "-c",
+               "python -m alembic upgrade head && python scripts/seed_demo.py --force && uvicorn app.main:app --host 0.0.0.0 --port 8000"])
+          peak = {"mb": 0.0}
+          stop = threading.Event()
+          def poll():
+              while not stop.is_set():
+                  peak["mb"] = max(peak["mb"], mem_mb())
+                  time.sleep(0.5)
+          t = threading.Thread(target=poll, daemon=True)
+          t.start()
+          try:
+              for _ in range(150):
+                  try:
+                      if urllib.request.urlopen("http://127.0.0.1:8000/health", timeout=3).status == 200:
+                          break
+                  except Exception:
+                      time.sleep(2)
+              idle_after_seed = mem_mb()
+              print(f"RAM_AFTER_SEED_MB={idle_after_seed:.0f}")
+              try:
+                  urllib.request.urlopen("http://127.0.0.1:8000/health", timeout=5)
+              except Exception as exc:
+                  print("final health check failed:", exc)
+          finally:
+              stop.set(); t.join(timeout=10)
+              print(f"RAM_AFTER_SEED_MB={idle_after_seed:.0f}")
+              print(f"PEAK_RAM_MB={peak['mb']:.0f}")
+              run(["docker", "rm", "-f", "mdw-peak"])
+          PY

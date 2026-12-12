@@ -9,8 +9,9 @@
   [#9](https://github.com/abhishek-24917/modeldriftwatch/issues/9)
 - ~~**RETRAIN rule conservatism**~~ — fixed 2026-12-12 (issue #10): root causes were delayed-label evaluation targeting the unlabeled newest batch, and quality schema checks firing R3 on non-feature columns. Elec2 rerun: RETRAIN in 28/34 evaluations.
   [#10](https://github.com/abhishek-24917/modeldriftwatch/issues/10)
-- **Unmeasured Docker footprint** — image size and peak RAM unverified;
-  512 MB free-tier fit is plausible but unproven.
+- ~~**Unmeasured Docker footprint**~~ — measured 2026-12-12 (issue #11):
+  image 1.53 GB (CI), peak RAM 254–275 MB under the seeded-demo workload in
+  Docker; fits a 512 MB tier for that workload (see `docs/deployment.md`).
   [#11](https://github.com/abhishek-24917/modeldriftwatch/issues/11)
 
 ## Next candidates (not committed)
