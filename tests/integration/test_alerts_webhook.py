@@ -14,7 +14,9 @@ from modeldriftwatch.app.main import create_app
 def webhook_client(tmp_path, monkeypatch) -> Iterator[tuple[TestClient, list[dict]]]:  # type: ignore[no-untyped-def]
     sent: list[dict] = []
 
-    def fake_send(url: str, body: bytes, headers: dict[str, str], timeout: float) -> int:
+    def fake_send(
+        url: str, body: bytes, headers: dict[str, str], timeout: float, **_kw: object
+    ) -> int:
         import json
 
         sent.append({"payload": json.loads(body), "headers": headers})
@@ -98,7 +100,9 @@ def test_escalation_fires_webhook_and_persists_event(webhook_client) -> None:  #
 def test_per_project_webhook_config_and_override(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     sent: list[dict] = []
 
-    def fake_send(url: str, body: bytes, headers: dict[str, str], timeout: float) -> int:
+    def fake_send(
+        url: str, body: bytes, headers: dict[str, str], timeout: float, **_kw: object
+    ) -> int:
         import json
 
         sent.append({"url": url, "payload": json.loads(body), "headers": headers})
@@ -230,7 +234,9 @@ def test_webhook_config_read_requires_api_key(tmp_path) -> None:  # type: ignore
 def test_webhook_dispatch_runs_in_background_by_default(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     import time
 
-    def fake_send(url: str, body: bytes, headers: dict[str, str], timeout: float) -> int:
+    def fake_send(
+        url: str, body: bytes, headers: dict[str, str], timeout: float, **_kw: object
+    ) -> int:
         return 200
 
     monkeypatch.setattr("modeldriftwatch.app.services.alerts.webhook._send_once", fake_send)

@@ -104,7 +104,9 @@ def _project_and_rec(
 def test_dispatch_sends_signed_payload_and_persists(db_session, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     calls: list[tuple[bytes, dict[str, str]]] = []
 
-    def fake_send(url: str, body: bytes, headers: dict[str, str], timeout: float) -> int:
+    def fake_send(
+        url: str, body: bytes, headers: dict[str, str], timeout: float, **_kw: object
+    ) -> int:
         calls.append((body, headers))
         return 200
 
@@ -120,7 +122,9 @@ def test_dispatch_sends_signed_payload_and_persists(db_session, monkeypatch) -> 
 def test_dispatch_suppressed_inside_cooldown(db_session, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     calls = {"n": 0}
 
-    def fake_send(url: str, body: bytes, headers: dict[str, str], timeout: float) -> int:
+    def fake_send(
+        url: str, body: bytes, headers: dict[str, str], timeout: float, **_kw: object
+    ) -> int:
         calls["n"] += 1
         return 200
 
@@ -141,7 +145,7 @@ def test_dispatch_suppressed_inside_cooldown(db_session, monkeypatch) -> None:  
 def test_dispatch_retries_then_persists_failure(db_session, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     attempts = {"n": 0}
 
-    def flaky(url: str, body: bytes, headers: dict[str, str], timeout: float) -> int:
+    def flaky(url: str, body: bytes, headers: dict[str, str], timeout: float, **_kw: object) -> int:
         attempts["n"] += 1
         raise RuntimeError("connection reset")
 
@@ -205,13 +209,36 @@ def test_dispatch_blocked_by_ssrf_guard_persists_failed(db_session, monkeypatch)
     )
     called = {"n": 0}
 
-    def fake_send(url: str, body: bytes, headers: dict[str, str], timeout: float) -> int:
+    def fake_send(
+        url: str, body: bytes, headers: dict[str, str], timeout: float, **_kw: object
+    ) -> int:
         called["n"] += 1
         return 200
 
     monkeypatch.setattr("modeldriftwatch.app.services.alerts.webhook._send_once", fake_send)
     project, rec = _project_and_rec(db_session)
     event = dispatch_webhook(db_session, _settings(), project, rec, None)
-    assert event is not None and event.status == "failed" and event.attempts == 0
-    assert "SSRF guard" in (event.last_error or "")
+    assert event is not None and event.status == "failed" and event.attempts == 3
+    assert "non-public address" in (event.last_error or "")
     assert called["n"] == 0
+
+
+def test_pinned_ip_transport_preserves_host_and_sni() -> None:
+    import httpx
+    from modeldriftwatch.app.services.alerts.webhook import _PinnedIPTransport
+
+    seen: dict[str, object] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["url_host"] = request.url.host
+        seen["host_header"] = request.headers.get("host")
+        seen["sni"] = request.extensions.get("sni_hostname")
+        return httpx.Response(200, json={"ok": True})
+
+    transport = _PinnedIPTransport("93.184.216.34", inner=httpx.MockTransport(handler))
+    with httpx.Client(transport=transport, follow_redirects=False) as client:
+        resp = client.post("https://hooks.example.test/alert", content=b"{}")
+    assert resp.status_code == 200
+    assert seen["url_host"] == "93.184.216.34"
+    assert seen["host_header"] == "hooks.example.test"
+    assert seen["sni"] == "hooks.example.test"
