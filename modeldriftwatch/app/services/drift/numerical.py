@@ -81,7 +81,8 @@ def _smoothed_proportions(counts: Vector) -> Vector:
         return np.full(counts.shape, 1.0 / counts.size) if counts.size else counts
     props = counts / total
     props = np.where(props <= 0, EPS, props)
-    return cast(Vector, props / props.sum())
+    result: Vector = props / props.sum()
+    return result
 
 
 def psi_from_proportions(reference_props: Vector, current_props: Vector) -> float:

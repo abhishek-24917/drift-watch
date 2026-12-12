@@ -20,6 +20,7 @@ import json
 import os
 import sys
 from collections.abc import Sequence
+from typing import Any
 
 import httpx
 
@@ -121,6 +122,7 @@ def main(argv: Sequence[str] | None = None, http_client: httpx.Client | None = N
         args.base_url, api_key=args.api_key or None, http_client=http_client
     )
     try:
+        result: Any
         if args.command == "create-project":
             result = client.create_project(args.name, args.task_type, args.description)
         elif args.command == "get-project":

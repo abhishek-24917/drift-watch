@@ -15,7 +15,7 @@ lint:
 	python -m ruff format --check modeldriftwatch tests examples
 
 typecheck:
-	python -m mypy modeldriftwatch/app
+	python -m mypy
 
 migrate:     ## alembic upgrade head
 	modeldriftwatch db upgrade

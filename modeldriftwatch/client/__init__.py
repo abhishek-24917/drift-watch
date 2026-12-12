@@ -19,7 +19,7 @@ import csv
 import io
 from collections.abc import Iterable, Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import httpx
 
@@ -107,10 +107,13 @@ class ModelDriftWatchClient:
         payload: dict[str, Any] = {"name": name, "task_type": task_type}
         if description is not None:
             payload["description"] = description
-        return self._request("POST", "/api/v1/projects", json=payload, expected=(200, 201))
+        return cast(
+            dict[str, Any],
+            self._request("POST", "/api/v1/projects", json=payload, expected=(200, 201)),
+        )
 
     def get_project(self, project_id: int) -> dict[str, Any]:
-        return self._request("GET", f"/api/v1/projects/{project_id}")
+        return cast(dict[str, Any], self._request("GET", f"/api/v1/projects/{project_id}"))
 
     # -- data -----------------------------------------------------------
     def log_batch(
@@ -159,7 +162,7 @@ class ModelDriftWatchClient:
                 f"unsupported upload format {format!r} (use 'csv' or 'parquet')"
             )
         files = {"file": (name, payload, mime)}
-        return self._request("POST", path, files=files, expected=(200, 201))
+        return cast(dict[str, Any], self._request("POST", path, files=files, expected=(200, 201)))
 
     def upload_reference(self, project_id: int, frame: Any) -> dict[str, Any]:
         return self.log_batch(project_id, frame, reference=True)
@@ -188,20 +191,28 @@ class ModelDriftWatchClient:
             pairs: Iterable[tuple[Any, Any]] = labels
             csv_bytes = _labels_to_csv(list(pairs))
         files = {"file": (filename, csv_bytes, "text/csv")}
-        return self._request(
-            "POST",
-            f"/api/v1/projects/{project_id}/performance/labels",
-            files=files,
-            data={"batch_id": str(batch_id)},
-            expected=(200, 201),
+        return cast(
+            dict[str, Any],
+            self._request(
+                "POST",
+                f"/api/v1/projects/{project_id}/performance/labels",
+                files=files,
+                data={"batch_id": str(batch_id)},
+                expected=(200, 201),
+            ),
         )
 
     # -- recommendations --------------------------------------------------
     def get_recommendation(self, project_id: int) -> dict[str, Any] | None:
-        return self._request("GET", f"/api/v1/projects/{project_id}/recommendation/latest")
+        return cast(
+            dict[str, Any] | None,
+            self._request("GET", f"/api/v1/projects/{project_id}/recommendation/latest"),
+        )
 
     def list_alerts(self, project_id: int) -> list[dict[str, Any]]:
-        return self._request("GET", f"/api/v1/projects/{project_id}/alerts")
+        return cast(
+            list[dict[str, Any]], self._request("GET", f"/api/v1/projects/{project_id}/alerts")
+        )
 
 
 def _labels_to_csv(pairs: Iterable[tuple[Any, Any]]) -> bytes:

@@ -33,7 +33,7 @@ dependencies = [
     # 1.17.1 is the newest release supporting 3.11.
     "scipy>=1.18.1,<3; python_version >= \"3.12\"",
     "scipy>=1.17.1,<1.18; python_version < \"3.12\"",
-    "pyarrow>=21.0.0,<22",
+    "pyarrow>=23.0.1,<24",
     "plotly>=5.24.1,<6",
     "jinja2>=3.1.6,<4",
     "scikit-learn>=1.9.1,<2",
@@ -106,7 +106,7 @@ ignore = ["E501"]
 python_version = "3.11"
 strict = true
 warn_unreachable = true
-files = ["modeldriftwatch/app"]
+files = ["modeldriftwatch/app", "modeldriftwatch/client"]
 
 [[tool.mypy.overrides]]
 module = ["river.*", "evidently.*", "lightgbm.*", "pandas", "pandas.*", "scipy", "scipy.*", "sklearn", "sklearn.*", "joblib", "plotly", "plotly.*", "pyarrow", "pyarrow.*"]
