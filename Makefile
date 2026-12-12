@@ -1,4 +1,4 @@
-# ModelDriftWatch — see README.md for Windows/PowerShell equivalents.
+# ModelDriftWatch — development tasks (Unix shells; on Windows run the underlying python -m commands directly, see README).
 .PHONY: up down test lint typecheck seed benchmark migrate
 
 up:        ## docker compose up (app + Postgres)

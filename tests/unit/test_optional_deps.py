@@ -1,4 +1,4 @@
-"""Base install must work without river/evidently/lightgbm (ADR-012).
+"""Base install must work without river/evidently/lightgbm .
 
 Runs a subprocess that blocks the three optional libraries, then exercises
 core flow (project → reference → batch → recommendation) and checks that

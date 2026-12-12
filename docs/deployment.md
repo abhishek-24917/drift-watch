@@ -16,7 +16,7 @@ report builder degrades to `"available": false` for the Evidently appendix.
 
 ## Measured footprint (2026-12-11, honest limits)
 
-- **Docker image size: 1.53 GB** — measured by the CI `docker-build` job on
+- **Docker image size: 1.53 GB** (measured 2026-12-12) — measured by the CI `docker-build` job on
   run 48779538521 (`docker images modeldriftwatch:ci`), the `.[all]` image.
   Re-measure locally with `docker build -t modeldriftwatch . && docker images modeldriftwatch`.
 - **Idle RAM (local proxy, not Docker): ~215 MB working set** for the uvicorn
