@@ -19,7 +19,6 @@ and their PRs (#18–#22).
 
 ## Next candidates (not committed)
 
-- Per-project webhook URLs and channels (vs one global webhook).
 - Multi-seed / multi-delay reruns of the Elec2 case study, plus a second
   dataset with documented drift for comparison.
 - Background (queued) batch analysis instead of synchronous uploads for very
