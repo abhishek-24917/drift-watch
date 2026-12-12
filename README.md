@@ -113,7 +113,7 @@ optional [streaming]/[reports]/[challengers] extras so the core install is light
 Limitations (also tracked in `docs/ROADMAP.md`):
 
 - No performance claims without labels — by design, forever.
-- Stream manager and report scheduler are **single-process** (in-memory); multi-worker deploys would each run their own.
+- Stream manager and report scheduler are **single-process** (in-memory): multi-worker deploys are detected at startup (warning) and stream starts are refused unless `DRIFTWATCH_REQUIRE_SINGLE_WORKER=false` (issue #8 guard; a shared-store design remains future work).
 - Challengers one-hot encode categoricals (columns with >50 distinct values are dropped by design).
 - Value-based detectors cannot see missing-value-only breaks (quality checks do); Isolation Forest false-alarms (20% stationary in benchmarks — corroborating signal only).
 - ADWIN trades sensitivity vs false alarms (`delta`); batch KS needs the effect-size gate at large n; PSI depends on bin count.
