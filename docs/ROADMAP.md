@@ -21,8 +21,9 @@ and their PRs (#18–#22).
 
 - Coverage badge once a real reporting service is wired up (intentionally
   omitted until then — no badge theater).
-- PyPI publication of `modeldriftwatch` (owner decision; name checked free
-  on PyPI 2026-12-11, but availability is not guaranteed until published).
+- PyPI publication of `modeldriftwatch` — workflow ready (`.github/workflows/publish.yml`,
+  trusted publishing, builds verified locally); awaiting owner PyPI pending-publisher
+  setup (~5 min, steps in `docs/PUBLISHING.md`). Name was still unregistered 2026-12-12.
 
 ## Owner TODO
 
