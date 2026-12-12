@@ -21,6 +21,10 @@ def webhook_client(tmp_path, monkeypatch) -> Iterator[tuple[TestClient, list[dic
         return 200
 
     monkeypatch.setattr("app.services.alerts.webhook._send_once", fake_send)
+    # Public-IP DNS stub so the SSRF guard accepts the example host.
+    monkeypatch.setattr(
+        "app.services.alerts.webhook._resolve_ips", lambda host, port: ["93.184.216.34"]
+    )
     settings = Settings(
         database_url=f"sqlite:///{tmp_path / 'a.db'}",
         storage_dir=tmp_path / "store",
@@ -99,10 +103,16 @@ def test_per_project_webhook_config_and_override(tmp_path, monkeypatch) -> None:
         return 200
 
     monkeypatch.setattr("app.services.alerts.webhook._send_once", fake_send)
-    # No global webhook configured: only the per-project config can fire.
+    # Public-IP DNS stub so the SSRF guard accepts the example host.
+    monkeypatch.setattr(
+        "app.services.alerts.webhook._resolve_ips",
+        lambda host, port: ["127.0.0.1"] if host == "127.0.0.1" else ["93.184.216.34"],
+    )
+    # No global webhook URL; signing secret is env-only (global).
     settings = Settings(
         database_url=f"sqlite:///{tmp_path / 'pp.db'}",
         storage_dir=tmp_path / "store",
+        webhook_signing_secret="global-secret",
         webhook_retry_backoff_seconds=0,
         allow_model_upload=False,
     )
@@ -117,17 +127,29 @@ def test_per_project_webhook_config_and_override(tmp_path, monkeypatch) -> None:
 
         put = client.put(
             f"/api/v1/projects/{pid}/webhook-config",
-            json={
-                "url": "https://project-hooks.example.test/pp",
-                "signing_secret": "proj-secret-1234",
-                "enabled": True,
-            },
+            json={"url": "https://project-hooks.example.test/pp", "enabled": True},
         )
         assert put.status_code == 200, put.text
         body = put.json()
-        assert body["has_signing_secret"] is True
-        assert body["signing_secret_preview"].endswith("1234")
-        assert "proj-secret" not in put.text  # secret never returned in full
+        # Host only — never the full URL, never a secret preview.
+        assert body["host"] == "project-hooks.example.test"
+        assert "url" not in body
+        assert body["has_secret"] is True
+        assert "/pp" not in put.text
+
+        # Per-project secrets are rejected outright (env-only by design).
+        with_secret = client.put(
+            f"/api/v1/projects/{pid}/webhook-config",
+            json={"url": "https://project-hooks.example.test/pp", "signing_secret": "x"},
+        )
+        assert with_secret.status_code == 422
+
+        # SSRF guard at PUT time: loopback literal rejected.
+        ssrf = client.put(
+            f"/api/v1/projects/{pid}/webhook-config",
+            json={"url": "https://127.0.0.1:8443/hook", "enabled": True},
+        )
+        assert ssrf.status_code == 422, ssrf.text
 
         reference = pd.DataFrame(
             {
@@ -165,10 +187,38 @@ def test_per_project_webhook_config_and_override(tmp_path, monkeypatch) -> None:
         from app.services.alerts.webhook import sign_body
 
         sig = sent[0]["headers"]["X-ModelDriftWatch-Signature"]
-        assert sig == sign_body(_json.dumps(sent[0]["payload"]).encode(), "proj-secret-1234")
+        assert sig == sign_body(_json.dumps(sent[0]["payload"]).encode(), "global-secret")
 
         deleted = client.delete(f"/api/v1/projects/{pid}/webhook-config")
         assert deleted.status_code == 204
         assert client.get(f"/api/v1/projects/{pid}/webhook-config").json() is None
+    Base.metadata.drop_all(engine)
+    engine.dispose()
+
+
+def test_webhook_config_read_requires_api_key(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    settings = Settings(
+        database_url=f"sqlite:///{tmp_path / 'authpp.db'}",
+        storage_dir=tmp_path / "store",
+        api_key="cfg-secret",
+        auth_disabled=False,
+        allow_model_upload=False,
+    )
+    app = create_app(settings)
+    engine = app.state.engine
+    Base.metadata.create_all(engine)
+    with TestClient(app) as client:
+        pid = client.post(
+            "/api/v1/projects",
+            json={"name": "auth-hook", "task_type": "regression"},
+            headers={"X-API-Key": "cfg-secret"},
+        ).json()["id"]
+        denied = client.get(f"/api/v1/projects/{pid}/webhook-config")
+        assert denied.status_code == 401
+        allowed = client.get(
+            f"/api/v1/projects/{pid}/webhook-config", headers={"X-API-Key": "cfg-secret"}
+        )
+        assert allowed.status_code == 200
+        assert allowed.json() is None
     Base.metadata.drop_all(engine)
     engine.dispose()

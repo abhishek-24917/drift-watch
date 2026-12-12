@@ -109,9 +109,9 @@ delayed labels with coverage/delay tracking and bootstrap before/after
 comparison; ADWIN/DDM stream monitors + SSE live stream; River + LightGBM
 challengers (explicit promotion only, never automatic); explainable
 recommendation rules with *why-not* notes; HTML/JSON reports; webhook alerts
-on escalation to INVESTIGATE/RETRAIN (HMAC-signed, retried, deduped;
-per-project URLs/secrets via `PUT /projects/{id}/webhook-config`, global env
-webhook as fallback);
+on escalation to INVESTIGATE/RETRAIN (HMAC-signed, SSRF-guarded, retried,
+deduped; per-project URLs via `PUT /projects/{id}/webhook-config`, signing
+secret env-only, global env webhook as fallback);
 optional [streaming]/[reports]/[challengers] extras so the core install is light;
 opt-in queued batch analysis (`?async=true`, poll batch status) for very large frames.
 
@@ -158,11 +158,22 @@ Reproducible via `python docs/case-study/run_case_study.py` and
   loading joblib/pickle artifacts executes arbitrary code, so artifacts are
   stored under server-generated names and **never loaded**. Model-less mode
   (data carries its own predictions) is the supported default.
-- Write endpoints require `X-API-Key` when `DRIFTWATCH_API_KEY` is configured.
-- Uploads are size/row/column capped, extension-allowlisted (CSV/Parquet),
-  stored under server-generated filenames; responses carry `nosniff`,
-  no-frame, and referrer security headers.
-- Webhook signing secrets are env-only; no secrets belong in this repo.
+- **Auth fails closed**: if `DRIFTWATCH_API_KEY` is unset, all mutating
+  routes return 401 unless you explicitly set `DRIFTWATCH_AUTH_DISABLED=true`
+  (local development only). The key is compared with `secrets.compare_digest`.
+- Uploads are size/row/column capped **during transfer and parsing**
+  (chunked reads abort at the byte cap; CSV row cap and Parquet
+  row/column caps are enforced from headers/metadata before full parse),
+  extension-allowlisted (CSV/Parquet), stored under server-generated
+  filenames; responses carry `nosniff`, no-frame, and referrer security headers.
+- **Webhook secrets are env-only** (`DRIFTWATCH_WEBHOOK_SIGNING_SECRET`, never
+  stored per-project or returned by the API; `GET webhook-config` requires
+  the API key and returns only the URL host). Webhook URLs pass an SSRF
+  guard: https-only by default, DNS-resolved IPs must be public (loopback,
+  private, link-local/cloud-metadata, reserved ranges rejected), and
+  redirects are never followed.
+- Report downloads require the API key. Compose binds Postgres to
+  `127.0.0.1` only. No secrets belong in this repo.
 
 ## Deployment
 

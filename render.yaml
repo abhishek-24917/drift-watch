@@ -20,6 +20,11 @@ services:
     envVars:
       - key: DRIFTWATCH_ALLOW_MODEL_UPLOAD
         value: "false"
+      # Fail-closed auth: Render generates and persists a random key on first deploy.
+      - key: DRIFTWATCH_API_KEY
+        generateValue: true
+      - key: DRIFTWATCH_AUTH_DISABLED
+        value: "false"
       - key: DRIFTWATCH_SEED_DEMO
         value: "true"
       - key: DRIFTWATCH_DATABASE_URL

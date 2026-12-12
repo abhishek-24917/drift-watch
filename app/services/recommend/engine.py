@@ -243,12 +243,8 @@ def evaluate_and_persist(
         effective = resolved
         config = db.query(ProjectWebhookConfig).filter_by(project_id=project.id).first()
         if config is not None and config.enabled and config.url:
-            effective = resolved.model_copy(
-                update={
-                    "webhook_url": config.url,
-                    "webhook_signing_secret": config.signing_secret or "",
-                }
-            )
+            # Per-project URL only; the signing secret stays env-only (global).
+            effective = resolved.model_copy(update={"webhook_url": config.url})
         if effective.webhook_url:
             dispatch_webhook(db, effective, project, row, previous_action)
     except Exception:

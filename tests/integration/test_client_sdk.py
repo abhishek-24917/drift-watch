@@ -78,6 +78,7 @@ def test_sdk_api_key_flow(tmp_path) -> None:  # type: ignore[no-untyped-def]
         database_url=f"sqlite:///{tmp_path / 'key.db'}",
         storage_dir=tmp_path / "store",
         api_key="test-secret",
+        auth_disabled=False,
         allow_model_upload=False,
     )
     keyed_app = create_app(settings)
@@ -86,7 +87,7 @@ def test_sdk_api_key_flow(tmp_path) -> None:  # type: ignore[no-untyped-def]
         no_key = ModelDriftWatchClient(http_client=raw)
         with pytest.raises(ModelDriftWatchError) as excinfo:
             no_key.create_project("blocked")
-        assert excinfo.value.status_code == 403
+        assert excinfo.value.status_code == 401
 
         with_key = ModelDriftWatchClient(http_client=raw, api_key="test-secret")
         created = with_key.create_project("allowed")

@@ -52,7 +52,13 @@ class Settings(BaseSettings):
                 return "postgresql+psycopg://" + value[len("postgresql://") :]
         return value
 
-    api_key: str = Field(default="", description="X-API-Key for write endpoints (Phase 2+).")
+    api_key: str = Field(
+        default="", description="X-API-Key for write endpoints (fail-closed when empty)."
+    )
+    auth_disabled: bool = Field(
+        default=False,
+        description="Explicit local-dev opt-out: allow mutating routes with no API key. Never enable on a public deployment.",
+    )
     allow_model_upload: bool = Field(
         default=False,
         description="SECURITY: enabling pickle/joblib model upload allows arbitrary code execution.",
@@ -84,6 +90,13 @@ class Settings(BaseSettings):
     webhook_timeout_seconds: float = 5.0
     webhook_max_retries: int = 3
     webhook_retry_backoff_seconds: float = 1.0
+    webhook_allow_http: bool = Field(
+        default=False, description="Allow http:// webhook URLs (default https only)."
+    )
+    webhook_allow_private: bool = Field(
+        default=False,
+        description="Allow webhook hosts resolving to private/loopback IPs (local dev only).",
+    )
 
     @computed_field  # type: ignore[prop-decorator]
     @property

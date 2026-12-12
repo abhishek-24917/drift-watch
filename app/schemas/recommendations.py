@@ -42,8 +42,9 @@ class AlertOut(BaseModel):
 
 
 class WebhookConfigIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     url: str
-    signing_secret: str | None = None
     enabled: bool = True
 
     @field_validator("url")
@@ -55,9 +56,10 @@ class WebhookConfigIn(BaseModel):
 
 
 class WebhookConfigOut(BaseModel):
+    """Host only — the full webhook URL (often embed secrets) is never returned."""
+
     project_id: int
-    url: str
+    host: str
     enabled: bool
-    has_signing_secret: bool
-    signing_secret_preview: str | None = None
+    has_secret: bool
     updated_at: datetime | None = None

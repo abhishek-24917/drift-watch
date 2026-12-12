@@ -40,6 +40,7 @@ from app.services.ingestion import (
     numpy_nan_to_none,
     read_parquet,
     read_upload,
+    read_upload_capped,
     write_parquet,
 )
 
@@ -267,9 +268,9 @@ async def upload_batch(
         )
     schema, importance_weights = _resolve_schema_weights(db, reference_row)
 
-    data = await file.read()
     try:
-        frame = read_upload(data, file.filename or "", settings)
+        data, filename = await read_upload_capped(file, settings)
+        frame = read_upload(data, filename, settings)
     except IngestionError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 

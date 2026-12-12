@@ -59,7 +59,7 @@ def list_reports(
     )
 
 
-@router.get("/reports/{report_id}/download")
+@router.get("/reports/{report_id}/download", dependencies=[Depends(require_api_key)])
 def download_report(report_id: int, request: Request, inline: bool = False) -> FileResponse:
     db: Session = request.app.state.session_factory()
     try:

@@ -18,6 +18,7 @@ from app.config import Settings
 from app.db.models import ModelVersion
 from app.deps import get_app_settings, get_db, require_api_key
 from app.schemas.ingestion import ModelVersionOut
+from app.services.ingestion import IngestionError, read_upload_capped
 
 router = APIRouter(prefix="/projects/{project_id}/models", tags=["models"])
 
@@ -61,9 +62,10 @@ async def create_model_version(
         suffix = Path(file.filename).suffix.lower()
         if suffix not in MODEL_EXTENSIONS:
             raise HTTPException(status_code=422, detail=f"Unsupported model file type '{suffix}'.")
-        data = await file.read()
-        if len(data) > settings.max_upload_mb * 1024 * 1024:
-            raise HTTPException(status_code=422, detail="Model file exceeds upload size limit.")
+        try:
+            data, _filename = await read_upload_capped(file, settings)
+        except IngestionError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
         dest = (
             settings.storage_dir
             / "projects"
