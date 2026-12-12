@@ -190,16 +190,6 @@ make up          # docker compose up --build
 Conventional Commits, one logical change per commit; see `docs/CHANGES_EXPLAINED.md`
 for a phase-by-phase account of the v0.2.0 work.
 
-## How this was built
-
-AI coding assistants were used heavily in building this project. The sections
-below are the owner's to complete in their own words — they are intentionally
-left as placeholders:
-
-- `<ME: parts I wrote by hand>`
-- `<ME: decisions I made>`
-- `<ME: what I learned>`
-
 ## Roadmap
 
 See [`docs/ROADMAP.md`](docs/ROADMAP.md) and the GitHub issues linked there.
