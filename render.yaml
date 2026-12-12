@@ -25,6 +25,8 @@ services:
         generateValue: true
       - key: DRIFTWATCH_AUTH_DISABLED
         value: "false"
+      - key: DRIFTWATCH_DEMO_SIMULATION
+        value: "true"
       - key: DRIFTWATCH_SEED_DEMO
         value: "true"
       - key: DRIFTWATCH_DATABASE_URL

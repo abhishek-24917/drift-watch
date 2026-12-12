@@ -91,9 +91,18 @@ modeldriftwatch submit-labels --project 1 --batch-id 7 --file labels.csv
 modeldriftwatch recommendation --project 1
 ```
 
-Auth: write endpoints require the `X-API-Key` header when the server sets
-`DRIFTWATCH_API_KEY`. The SDK sends it via `api_key=`; the CLI via `--api-key`
-or `MODELDRIFTWATCH_API_KEY`. Full example: `examples/pipeline_integration.py`.
+Auth is **fail-closed**: mutating endpoints require the `X-API-Key` header and
+`DRIFTWATCH_API_KEY` must be set on the server (empty/unset key → 401, unless
+`DRIFTWATCH_AUTH_DISABLED=true` — local development only). The SDK sends the
+key via `api_key=`; the CLI via `--api-key` or `MODELDRIFTWATCH_API_KEY`.
+Reads are unauthenticated (see Security notes).
+Full example: `examples/pipeline_integration.py`.
+
+Public-demo model: the hosted demo is seeded and explorable read-only by
+default. With `DRIFTWATCH_DEMO_SIMULATION=true` (enabled on the Render demo),
+anonymous visitors may also run the rate-limited stream simulator
+(`stream/start`, `simulate`, and their controls) — every other write still
+requires the API key. The UI says so in its 401 messages.
 
 ## Architecture
 

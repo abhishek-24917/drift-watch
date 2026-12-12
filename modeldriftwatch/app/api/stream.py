@@ -2,6 +2,9 @@
 
 import asyncio
 import json
+import secrets
+import threading
+import time
 from collections.abc import AsyncIterator, Callable
 from datetime import datetime
 from typing import Annotated, Any
@@ -16,7 +19,7 @@ from modeldriftwatch.app.api.helpers import get_project_or_404
 from modeldriftwatch.app.config import Settings
 from modeldriftwatch.app.db.models import Project, StreamEvent
 from modeldriftwatch.app.db.repositories import active_model_version
-from modeldriftwatch.app.deps import get_app_settings, get_db, require_api_key
+from modeldriftwatch.app.deps import get_app_settings, get_db
 from modeldriftwatch.app.schemas.streaming import (
     SimulateRequest,
     StreamEventOut,
@@ -35,6 +38,61 @@ from modeldriftwatch.app.services.streaming.simulator import generate_scenario
 router = APIRouter(prefix="/projects/{project_id}", tags=["stream"])
 
 _MANAGERS: dict[int, StreamManager] = {}
+
+# Demo-simulation rate limiting (per-IP sliding hour window, in-process).
+_DEMO_HITS: dict[str, list[float]] = {}
+_DEMO_LOCK = threading.Lock()
+
+
+def _demo_rate_ok(ip: str, limit: int) -> bool:
+    now = time.time()
+    with _DEMO_LOCK:
+        hits = [t for t in _DEMO_HITS.get(ip, []) if now - t < 3600]
+        if len(hits) >= limit:
+            _DEMO_HITS[ip] = hits
+            return False
+        hits.append(now)
+        _DEMO_HITS[ip] = hits
+        return True
+
+
+def _valid_key(request: Request, settings: Settings) -> bool:
+    if settings.auth_disabled:
+        return True
+    presented = request.headers.get("X-API-Key") or ""
+    return bool(settings.api_key) and secrets.compare_digest(presented, settings.api_key)
+
+
+def require_write_or_demo_simulation(request: Request, consume_quota: bool = True) -> None:
+    """Gate for stream start/simulate (and stream controls with consume=False).
+
+    A valid API key always passes. Without one, the opt-in demo-simulation
+    mode (DRIFTWATCH_DEMO_SIMULATION=true) allows only these simulator
+    endpoints, rate-limited per client IP per hour.
+    """
+    settings = get_app_settings(request)
+    if _valid_key(request, settings):
+        return
+    if settings.demo_simulation:
+        ip = request.client.host if request.client else "unknown"
+        if consume_quota and not _demo_rate_ok(ip, settings.demo_simulation_rate_limit_per_hour):
+            raise HTTPException(
+                status_code=429,
+                detail="Demo simulation rate limit exceeded; try again later or provide an API key.",
+            )
+        return
+    raise HTTPException(
+        status_code=401,
+        detail="Missing or invalid X-API-Key header (stream writes require a key on this deployment).",
+    )
+
+
+def require_demo_simulation_write(request: Request) -> None:
+    require_write_or_demo_simulation(request, consume_quota=True)
+
+
+def require_demo_simulation_control(request: Request) -> None:
+    require_write_or_demo_simulation(request, consume_quota=False)
 
 
 def _build_processor(
@@ -99,7 +157,7 @@ def _event_to_row(
     "/stream/start",
     response_model=StreamStatusOut,
     status_code=201,
-    dependencies=[Depends(require_api_key)],
+    dependencies=[Depends(require_demo_simulation_write)],
 )
 async def start_stream(
     project_id: int,
@@ -147,7 +205,9 @@ async def start_stream(
 
 
 @router.post(
-    "/stream/pause", response_model=StreamStatusOut, dependencies=[Depends(require_api_key)]
+    "/stream/pause",
+    response_model=StreamStatusOut,
+    dependencies=[Depends(require_demo_simulation_control)],
 )
 async def pause_stream(project_id: int, db: Annotated[Session, Depends(get_db)]) -> StreamStatusOut:
     get_project_or_404(db, project_id)
@@ -159,7 +219,9 @@ async def pause_stream(project_id: int, db: Annotated[Session, Depends(get_db)])
 
 
 @router.post(
-    "/stream/resume", response_model=StreamStatusOut, dependencies=[Depends(require_api_key)]
+    "/stream/resume",
+    response_model=StreamStatusOut,
+    dependencies=[Depends(require_demo_simulation_control)],
 )
 async def resume_stream(
     project_id: int, db: Annotated[Session, Depends(get_db)]
@@ -173,7 +235,9 @@ async def resume_stream(
 
 
 @router.post(
-    "/stream/stop", response_model=StreamStatusOut, dependencies=[Depends(require_api_key)]
+    "/stream/stop",
+    response_model=StreamStatusOut,
+    dependencies=[Depends(require_demo_simulation_control)],
 )
 async def stop_stream(project_id: int, db: Annotated[Session, Depends(get_db)]) -> StreamStatusOut:
     get_project_or_404(db, project_id)
@@ -280,7 +344,7 @@ def _event_payload(event: StreamEventData) -> dict[str, Any]:
     }
 
 
-@router.post("/simulate", dependencies=[Depends(require_api_key)])
+@router.post("/simulate", dependencies=[Depends(require_demo_simulation_write)])
 def simulate(
     project_id: int,
     payload: SimulateRequest,

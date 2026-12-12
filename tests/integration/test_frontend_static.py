@@ -48,3 +48,16 @@ def test_api_routes_not_shadowed_by_static(client: TestClient) -> None:
     assert resp.status_code == 200 and resp.json() == {"status": "ok"}
     projects = client.get("/api/v1/projects")
     assert projects.status_code == 200
+
+
+def test_report_download_uses_authed_blob_fetch(client: TestClient) -> None:
+    api_js = client.get("/js/api.js").text
+    assert "downloadReport" in api_js
+    assert "resp.blob()" in api_js
+    assert "createObjectURL" in api_js
+    reports_js = client.get("/js/views/reports.js").text
+    assert "api.downloadReport" in reports_js
+    assert "/download?inline=1" not in reports_js  # no bare href (would 401 without header)
+    shell = client.get("/").text
+    assert "Required for writes" in shell
+    assert "(if configured)" not in shell

@@ -101,6 +101,13 @@ class Settings(BaseSettings):
         default=True,
         description="Dispatch webhook alerts on a background thread (no retry sleeps in the request path).",
     )
+    demo_simulation: bool = Field(
+        default=False,
+        description="Public-demo mode: allow unauthenticated (rate-limited) stream start/simulate only; all other writes still require the API key.",
+    )
+    demo_simulation_rate_limit_per_hour: int = Field(
+        default=30, description="Max demo simulation starts per client IP per hour."
+    )
 
     @computed_field  # type: ignore[prop-decorator]
     @property
