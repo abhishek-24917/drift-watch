@@ -155,3 +155,20 @@ def test_sdk_accepts_csv_bytes(sdk_client: ModelDriftWatchClient) -> None:
     )
     out = sdk_client.log_batch(project["id"], current.to_csv(index=False).encode())
     assert out["row_count"] == 200
+
+
+def test_sdk_labels_with_commas_and_parquet_upload(sdk_client: ModelDriftWatchClient) -> None:
+    project = sdk_client.create_project("fmt-proj", task_type="regression")
+    pid = project["id"]
+    reference, current = _frames()
+    reference["row_key"] = [f"r,{i}" for i in range(len(reference))]
+    current["row_key"] = reference["row_key"]
+    # Parquet DataFrame upload (format="parquet").
+    ref_out = sdk_client.log_batch(pid, reference, reference=True, format="parquet")
+    assert ref_out["row_count"] == 200
+    batch_out = sdk_client.log_batch(pid, current, format="parquet")
+    assert batch_out["row_count"] == 200
+    # Labels whose row_keys contain commas must round-trip via csv quoting.
+    pairs = [(f"r,{i}", float(i * 2)) for i in range(200)]
+    submitted = sdk_client.submit_labels(pid, batch_out["batch_id"], pairs)
+    assert submitted["matched"] == 200
