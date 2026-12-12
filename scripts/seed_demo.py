@@ -22,10 +22,10 @@ from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.config import get_settings  # noqa: E402
-from app.db.repositories import latest_reference  # noqa: E402
-from app.main import create_app  # noqa: E402
-from app.services.streaming.simulator import generate_scenario  # noqa: E402
+from modeldriftwatch.app.config import get_settings  # noqa: E402
+from modeldriftwatch.app.db.repositories import latest_reference  # noqa: E402
+from modeldriftwatch.app.main import create_app  # noqa: E402
+from modeldriftwatch.app.services.streaming.simulator import generate_scenario  # noqa: E402
 
 DEMO_NAME = "demo-electricity"
 

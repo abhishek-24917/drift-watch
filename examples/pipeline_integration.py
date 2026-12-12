@@ -20,7 +20,7 @@ from __future__ import annotations
 import os
 
 import pandas as pd
-from client import ModelDriftWatchClient
+from modeldriftwatch.client import ModelDriftWatchClient
 
 
 def score_batch(frame: pd.DataFrame) -> pd.DataFrame:

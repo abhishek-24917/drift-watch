@@ -5,8 +5,8 @@ import io
 
 import pandas as pd
 import pytest
-from app.config import Settings
-from app.services.ingestion import IngestionError, read_upload, read_upload_capped
+from modeldriftwatch.app.config import Settings
+from modeldriftwatch.app.services.ingestion import IngestionError, read_upload, read_upload_capped
 
 
 class FakeUpload:

@@ -25,11 +25,17 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-from app.services.drift.aggregate import compare_dataframes
-from app.services.drift.multivariate import multivariate_anomaly, train_isolation_forest
-from app.services.drift.numerical import DriftConfig
-from app.services.streaming.adwin_monitor import ErrorStreamMonitor, FeatureADWINMonitor
-from app.services.streaming.simulator import SCENARIOS, generate_scenario
+from modeldriftwatch.app.services.drift.aggregate import compare_dataframes
+from modeldriftwatch.app.services.drift.multivariate import (
+    multivariate_anomaly,
+    train_isolation_forest,
+)
+from modeldriftwatch.app.services.drift.numerical import DriftConfig
+from modeldriftwatch.app.services.streaming.adwin_monitor import (
+    ErrorStreamMonitor,
+    FeatureADWINMonitor,
+)
+from modeldriftwatch.app.services.streaming.simulator import SCENARIOS, generate_scenario
 
 TRUTH_FEATURES: dict[str, set[str]] = {
     "stationary": set(),

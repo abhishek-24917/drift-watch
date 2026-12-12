@@ -20,9 +20,9 @@ BLOCK_AND_RUN_CORE = textwrap.dedent(
     import pandas as pd
     from fastapi.testclient import TestClient
 
-    from app.config import Settings
-    from app.db.models import Base
-    from app.main import create_app
+    from modeldriftwatch.app.config import Settings
+    from modeldriftwatch.app.db.models import Base
+    from modeldriftwatch.app.main import create_app
 
     tmp = Path(tempfile.mkdtemp())
     settings = Settings(database_url=f"sqlite:///{tmp}/t.db", storage_dir=tmp / "store")
@@ -57,18 +57,18 @@ ADAPTER_ERROR = textwrap.dedent(
         sys.modules[lib] = None
     failures = []
     try:
-        from app.adapters.river_adapter import make_adwin
+        from modeldriftwatch.app.adapters.river_adapter import make_adwin
         make_adwin()
     except Exception as exc:  # noqa: BLE001 - asserting on the message
         failures.append(str(exc))
     try:
-        from app.adapters.evidently_adapter import cross_check_ks_pvalues
+        from modeldriftwatch.app.adapters.evidently_adapter import cross_check_ks_pvalues
         import pandas as pd
         cross_check_ks_pvalues(pd.DataFrame({"a": [1]}), pd.DataFrame({"a": [1]}))
     except Exception as exc:  # noqa: BLE001
         failures.append(str(exc))
     try:
-        from app.services.incremental.lgbm_challenger import train_window_challenger
+        from modeldriftwatch.app.services.incremental.lgbm_challenger import train_window_challenger
         import pandas as pd
         train_window_challenger(pd.DataFrame({"a": [1.0]}), [1.0], "regression")
     except Exception as exc:  # noqa: BLE001

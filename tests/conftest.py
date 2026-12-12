@@ -8,10 +8,10 @@ from collections.abc import Iterator
 os.environ.setdefault("DRIFTWATCH_AUTH_DISABLED", "true")
 
 import pytest  # noqa: E402
-from app.config import Settings
-from app.db.models import Base
-from app.main import create_app
 from fastapi.testclient import TestClient
+from modeldriftwatch.app.config import Settings
+from modeldriftwatch.app.db.models import Base
+from modeldriftwatch.app.main import create_app
 
 
 @pytest.fixture()

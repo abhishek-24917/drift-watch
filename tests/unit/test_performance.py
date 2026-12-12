@@ -2,8 +2,12 @@
 
 import numpy as np
 import pytest
-from app.services.performance.comparison import PerformanceConfig, WindowData, compare_windows
-from app.services.performance.metrics import compute_metrics
+from modeldriftwatch.app.services.performance.comparison import (
+    PerformanceConfig,
+    WindowData,
+    compare_windows,
+)
+from modeldriftwatch.app.services.performance.metrics import compute_metrics
 
 
 def test_regression_metrics_known_values() -> None:
@@ -76,7 +80,7 @@ def test_comparison_insufficient_labels() -> None:
 def test_binary_metrics_accept_string_labels() -> None:
     # Regression (Elec2 case study): CSV-submitted 0/1 labels are strings and
     # sklearn's pos_label=1 raised ValueError before normalization.
-    from app.services.performance.metrics import compute_metrics
+    from modeldriftwatch.app.services.performance.metrics import compute_metrics
 
     metrics = compute_metrics(
         ["0", "1", "1", "0", "1"],

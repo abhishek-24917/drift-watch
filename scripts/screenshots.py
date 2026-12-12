@@ -8,7 +8,7 @@ locally if you want fresh screenshots:
 Then, with the app seeded and serving (see docs/deployment.md):
 
     DRIFTWATCH_DATABASE_URL=sqlite:///./data/demo.db python scripts/seed_demo.py
-    uvicorn app.main:app --port 8000        # in another terminal
+    uvicorn modeldriftwatch.app.main:app --port 8000        # in another terminal
     python scripts/screenshots.py           # writes docs/screenshots/*.jpg
 
 Outputs mirror the existing committed screenshots:
@@ -38,7 +38,7 @@ def main() -> int:
             "Playwright is not installed. To regenerate screenshots:\n"
             "  pip install playwright && playwright install chromium\n"
             "  python scripts/seed_demo.py   (with your demo DATABASE_URL)\n"
-            "  uvicorn app.main:app --port 8000\n"
+            "  uvicorn modeldriftwatch.app.main:app --port 8000\n"
             "  python scripts/screenshots.py\n"
             "Existing committed screenshots were captured previously; "
             "no new images were fabricated."

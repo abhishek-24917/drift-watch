@@ -3,8 +3,8 @@
 import numpy as np
 import pandas as pd
 import pytest
-from app.services.drift.aggregate import compare_dataframes
-from app.services.drift.numerical import (
+from modeldriftwatch.app.services.drift.aggregate import compare_dataframes
+from modeldriftwatch.app.services.drift.numerical import (
     DriftConfig,
     benjamini_hochberg,
     compute_psi,

@@ -35,7 +35,7 @@ services:
     ports:
       - "8000:8000"
     # Same boot sequence as the Dockerfile CMD (migrate → seed if enabled → serve).
-    command: sh -c "python -m alembic upgrade head && if [ \"$$DRIFTWATCH_SEED_DEMO\" = \"true\" ]; then python scripts/seed_demo.py --if-needed || true; fi && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    command: sh -c "modeldriftwatch db upgrade && if [ \"$$DRIFTWATCH_SEED_DEMO\" = \"true\" ]; then python scripts/seed_demo.py --if-needed || true; fi && modeldriftwatch serve --host 0.0.0.0"
 
 volumes:
   pgdata:

@@ -5,11 +5,11 @@ from collections.abc import Iterator
 import numpy as np
 import pandas as pd
 import pytest
-from app.config import Settings
-from app.db.models import Base
-from app.main import create_app
-from app.services.reports.scheduler import generate_due_reports
 from fastapi.testclient import TestClient
+from modeldriftwatch.app.config import Settings
+from modeldriftwatch.app.db.models import Base
+from modeldriftwatch.app.main import create_app
+from modeldriftwatch.app.services.reports.scheduler import generate_due_reports
 
 
 @pytest.fixture()

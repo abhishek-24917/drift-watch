@@ -5,9 +5,12 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
-from app.config import Settings
-from app.services.drift.multivariate import multivariate_anomaly, train_isolation_forest
-from app.services.ingestion import (
+from modeldriftwatch.app.config import Settings
+from modeldriftwatch.app.services.drift.multivariate import (
+    multivariate_anomaly,
+    train_isolation_forest,
+)
+from modeldriftwatch.app.services.ingestion import (
     IngestionError,
     compute_feature_importance,
     compute_reference_stats,

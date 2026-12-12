@@ -1,7 +1,7 @@
 """Config defaults — especially the security-critical model-upload gate."""
 
 import pytest
-from app.config import Settings
+from modeldriftwatch.app.config import Settings
 
 
 def test_model_upload_disabled_by_default() -> None:

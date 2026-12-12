@@ -4,10 +4,10 @@ from collections.abc import Iterator
 
 import pandas as pd
 import pytest
-from app.config import Settings
-from app.db.models import Base
-from app.main import create_app
 from fastapi.testclient import TestClient
+from modeldriftwatch.app.config import Settings
+from modeldriftwatch.app.db.models import Base
+from modeldriftwatch.app.main import create_app
 
 
 @pytest.fixture()
@@ -20,10 +20,11 @@ def webhook_client(tmp_path, monkeypatch) -> Iterator[tuple[TestClient, list[dic
         sent.append({"payload": json.loads(body), "headers": headers})
         return 200
 
-    monkeypatch.setattr("app.services.alerts.webhook._send_once", fake_send)
+    monkeypatch.setattr("modeldriftwatch.app.services.alerts.webhook._send_once", fake_send)
     # Public-IP DNS stub so the SSRF guard accepts the example host.
     monkeypatch.setattr(
-        "app.services.alerts.webhook._resolve_ips", lambda host, port: ["93.184.216.34"]
+        "modeldriftwatch.app.services.alerts.webhook._resolve_ips",
+        lambda host, port: ["93.184.216.34"],
     )
     settings = Settings(
         database_url=f"sqlite:///{tmp_path / 'a.db'}",
@@ -103,10 +104,10 @@ def test_per_project_webhook_config_and_override(tmp_path, monkeypatch) -> None:
         sent.append({"url": url, "payload": json.loads(body), "headers": headers})
         return 200
 
-    monkeypatch.setattr("app.services.alerts.webhook._send_once", fake_send)
+    monkeypatch.setattr("modeldriftwatch.app.services.alerts.webhook._send_once", fake_send)
     # Public-IP DNS stub so the SSRF guard accepts the example host.
     monkeypatch.setattr(
-        "app.services.alerts.webhook._resolve_ips",
+        "modeldriftwatch.app.services.alerts.webhook._resolve_ips",
         lambda host, port: ["127.0.0.1"] if host == "127.0.0.1" else ["93.184.216.34"],
     )
     # No global webhook URL; signing secret is env-only (global).
@@ -186,7 +187,7 @@ def test_per_project_webhook_config_and_override(tmp_path, monkeypatch) -> None:
         assert sent[0]["url"] == "https://project-hooks.example.test/pp"
         import json as _json
 
-        from app.services.alerts.webhook import sign_body
+        from modeldriftwatch.app.services.alerts.webhook import sign_body
 
         sig = sent[0]["headers"]["X-ModelDriftWatch-Signature"]
         assert sig == sign_body(_json.dumps(sent[0]["payload"]).encode(), "global-secret")
@@ -232,9 +233,10 @@ def test_webhook_dispatch_runs_in_background_by_default(tmp_path, monkeypatch) -
     def fake_send(url: str, body: bytes, headers: dict[str, str], timeout: float) -> int:
         return 200
 
-    monkeypatch.setattr("app.services.alerts.webhook._send_once", fake_send)
+    monkeypatch.setattr("modeldriftwatch.app.services.alerts.webhook._send_once", fake_send)
     monkeypatch.setattr(
-        "app.services.alerts.webhook._resolve_ips", lambda host, port: ["93.184.216.34"]
+        "modeldriftwatch.app.services.alerts.webhook._resolve_ips",
+        lambda host, port: ["93.184.216.34"],
     )
     settings = Settings(
         database_url=f"sqlite:///{tmp_path / 'bg.db'}",

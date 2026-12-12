@@ -8,17 +8,17 @@ down:
 	docker compose down -v
 
 test:        ## pytest with coverage (services target >=85%)
-	python -m pytest --cov=app --cov-report=term-missing
+	python -m pytest --cov=modeldriftwatch.app --cov-report=term-missing
 
 lint:
-	python -m ruff check app tests
-	python -m ruff format --check app tests
+	python -m ruff check .
+	python -m ruff format --check modeldriftwatch tests examples
 
 typecheck:
-	python -m mypy app
+	python -m mypy modeldriftwatch/app
 
 migrate:     ## alembic upgrade head
-	python -m alembic upgrade head
+	modeldriftwatch db upgrade
 
 seed:        ## seeded public demo (electricity project with drift scenario)
 	python scripts/seed_demo.py

@@ -46,11 +46,11 @@ def load_elec2() -> pd.DataFrame:
 
 
 def main(seed: int = 42, delay: int = 2, out_dir: Path = HERE) -> None:
-    from app.config import Settings
-    from app.db.models import Base
-    from app.main import create_app
-    from client import ModelDriftWatchClient
     from fastapi.testclient import TestClient
+    from modeldriftwatch.app.config import Settings
+    from modeldriftwatch.app.db.models import Base
+    from modeldriftwatch.app.main import create_app
+    from modeldriftwatch.client import ModelDriftWatchClient
 
     frame = load_elec2()
     train = frame.iloc[:TRAIN_ROWS]

@@ -6,8 +6,8 @@ Uses the verified DataDriftPreset API via app/adapters/evidently_adapter.py only
 import numpy as np
 import pandas as pd
 import pytest
-from app.adapters.evidently_adapter import cross_check_ks_pvalues
-from app.services.drift.numerical import ks_test
+from modeldriftwatch.app.adapters.evidently_adapter import cross_check_ks_pvalues
+from modeldriftwatch.app.services.drift.numerical import ks_test
 
 
 @pytest.mark.slow
