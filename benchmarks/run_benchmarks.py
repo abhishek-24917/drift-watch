@@ -158,6 +158,17 @@ APPLICABLE_SCENARIOS: dict[str, set[str]] = {
 }
 
 
+def wilson_ci(successes: int, n: int, z: float = 1.959964) -> list[float]:
+    """Wilson score 95% interval for a binomial proportion."""
+    if n <= 0:
+        return [0.0, 1.0]
+    p = successes / n
+    denom = 1.0 + z * z / n
+    center = (p + z * z / (2 * n)) / denom
+    half = z * ((p * (1 - p) / n + z * z / (4 * n * n)) ** 0.5) / denom
+    return [max(0.0, center - half), min(1.0, center + half)]
+
+
 def aggregate(rows: list[dict[str, Any]]) -> dict[str, Any]:
     """Per-detector aggregates: detection rate, mean delay, false-alarm rates."""
     summary: dict[str, Any] = {}
@@ -172,12 +183,35 @@ def aggregate(rows: list[dict[str, Any]]) -> dict[str, Any]:
         delays = [r["delay"] for r in detected if r["delay"] is not None]
         precisions = [r["feature_precision"] for r in drows if r["feature_precision"] is not None]
         recalls = [r["feature_recall"] for r in drows if r["feature_recall"] is not None]
+        stationary_fa = [r["false_alarm"] for r in stationary]
+        per_scenario: dict[str, Any] = {}
+        for scenario in sorted({r["scenario"] for r in drows}):
+            srows = [r for r in drows if r["scenario"] == scenario]
+            sinj = [r for r in srows if r["injection_index"] is not None]
+            sdet = [r for r in sinj if r["detected"]]
+            sdelays = [r["delay"] for r in sdet if r["delay"] is not None]
+            per_scenario[scenario] = {
+                "n_runs": len(srows),
+                "detection_rate": (len(sdet) / len(sinj)) if sinj else None,
+                "detection_ci95": wilson_ci(len(sdet), len(sinj)) if sinj else None,
+                "false_alarm_rate": float(np.mean([r["false_alarm"] for r in srows])),
+                "mean_delay_rows": float(np.mean(sdelays)) if sdelays else None,
+            }
         summary[detector] = {
             "n_runs": len(drows),
             "detection_rate_injected": (len(detected) / len(injected)) if injected else None,
             "detection_rate_applicable": (
                 len(applicable_detected) / len(applicable) if applicable else None
             ),
+            "detection_rate_applicable_ci95": wilson_ci(len(applicable_detected), len(applicable))
+            if applicable
+            else None,
+            "false_alarm_stationary_ci95": wilson_ci(
+                int(sum(1 for f in stationary_fa if f)), len(stationary_fa)
+            )
+            if stationary_fa
+            else None,
+            "per_scenario": per_scenario,
             "mean_delay_rows": float(np.mean(delays)) if delays else None,
             "median_delay_rows": float(np.median(delays)) if delays else None,
             "mean_delay_applicable": float(np.mean(applicable_delays))
@@ -223,20 +257,27 @@ def make_figures(rows: list[dict[str, Any]], out_dir: Path) -> None:
 
 
 def run_benchmarks(
-    seeds: list[int], n_rows: int, out_dir: Path, scenarios: list[str] | None = None
+    seeds: list[int] | dict[str, list[int]],
+    n_rows: int,
+    out_dir: Path,
+    scenarios: list[str] | None = None,
 ) -> dict[str, Any]:
     scenarios = scenarios or SCENARIOS
+    seeds_by_scenario: dict[str, list[int]] = (
+        seeds if isinstance(seeds, dict) else {s: list(seeds) for s in scenarios}
+    )
     out_dir.mkdir(parents=True, exist_ok=True)
     tmp_dir = out_dir / "_tmp"
     tmp_dir.mkdir(exist_ok=True)
     rows: list[dict[str, Any]] = []
     for scenario in scenarios:
-        for seed in seeds:
+        for seed in seeds_by_scenario.get(scenario, []):
             rows.extend(evaluate_run(scenario, seed, n_rows, tmp_dir))
     summary = {
         "generated_at": datetime.now(UTC).isoformat(),
         "config": {
-            "seeds": seeds,
+            "seeds": seeds_by_scenario[scenarios[0]] if scenarios else [],
+            "seeds_by_scenario": seeds_by_scenario,
             "n_rows": n_rows,
             "scenarios": scenarios,
             "window": WINDOW,
@@ -255,14 +296,27 @@ def run_benchmarks(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="ModelDriftWatch detector benchmarks")
-    parser.add_argument("--seeds", type=int, default=5, help="number of seeds (0..n-1)")
+    parser.add_argument("--seeds", type=int, default=30, help="seeds per scenario (0..n-1)")
+    parser.add_argument(
+        "--stationary-seeds",
+        type=int,
+        default=100,
+        help="seeds for the stationary scenario (false-alarm estimation)",
+    )
     parser.add_argument("--rows", type=int, default=2000)
     parser.add_argument("--out", default="benchmarks/results")
     parser.add_argument("--quick", action="store_true", help="2 seeds × 1000 rows")
     args = parser.parse_args()
-    seeds = list(range(2)) if args.quick else list(range(args.seeds))
-    rows = 1000 if args.quick else args.rows
-    summary = run_benchmarks(seeds, rows, Path(args.out))
+    if args.quick:
+        seeds_by_scenario = {s: list(range(2)) for s in SCENARIOS}
+        rows = 1000
+    else:
+        seeds_by_scenario = {
+            s: list(range(args.stationary_seeds if s == "stationary" else args.seeds))
+            for s in SCENARIOS
+        }
+        rows = args.rows
+    summary = run_benchmarks(seeds_by_scenario, rows, Path(args.out))
     print(json.dumps(summary["detectors"], indent=2))
     print(f"Results written to {args.out}/results.csv, summary.json, and figures.")
 

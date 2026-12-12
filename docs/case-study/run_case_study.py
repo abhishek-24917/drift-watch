@@ -158,7 +158,7 @@ def _figures(out: pd.DataFrame, out_dir: Path = HERE) -> None:
         xaxis_title="stream row",
         yaxis_title="accuracy",
     )
-    fig.write_html(out_dir / "figures" / "accuracy_over_time.html", full_html=True)
+    fig.write_html(out_dir / "figures" / "accuracy_over_time.html", include_plotlyjs="cdn")
 
     fig2 = go.Figure()
     fig2.add_trace(
@@ -183,7 +183,7 @@ def _figures(out: pd.DataFrame, out_dir: Path = HERE) -> None:
         )
     )
     fig2.update_layout(title="Elec2 case study — drift signals per batch", xaxis_title="stream row")
-    fig2.write_html(out_dir / "figures" / "drift_signals.html", full_html=True)
+    fig2.write_html(out_dir / "figures" / "drift_signals.html", include_plotlyjs="cdn")
 
 
 if __name__ == "__main__":
