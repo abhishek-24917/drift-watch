@@ -1,4 +1,4 @@
-# Roadmap & known limitations
+# Known limitations
 
 ## Known limitations
 
@@ -16,9 +16,3 @@
 
 Fixed limitation history lives in `CHANGELOG.md`, the closed issues #8–#11,
 and their PRs (#18–#22).
-
-## Future work (not committed)
-
-- Shared-store stream registry so live streams work across multiple workers.
-- Dedicated uptime monitor for the free-tier demo (the current keep-alive is
-  a best-effort GitHub Actions cron; see `.github/workflows/keep-alive.yml`).
