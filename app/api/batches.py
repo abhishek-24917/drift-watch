@@ -40,7 +40,7 @@ from app.services.ingestion import (
     numpy_nan_to_none,
     read_parquet,
     read_upload,
-    read_upload_capped,
+    read_upload_capped_sync,
     write_parquet,
 )
 
@@ -222,7 +222,7 @@ def _run_analysis_job(
             else latest_reference(session, batch.project_id)
         )
         if reference_row is None:
-            raise RuntimeError("no reference dataset for queued batch analysis")
+            raise RuntimeError("no reference dataset for background batch analysis")
         frame = read_parquet(batch.storage_path)
         schema, importance_weights = _resolve_schema_weights(session, reference_row)
         run = _persist_analysis(
@@ -243,7 +243,7 @@ def _run_analysis_job(
             batch.status = "failed"
             batch.error_message = f"{type(exc).__name__}: {exc}"[:1000]
             session.commit()
-        logger.exception("queued batch analysis failed for batch %s", batch_id)
+        logger.exception("background batch analysis failed for batch %s", batch_id)
     finally:
         session.close()
 
@@ -251,7 +251,7 @@ def _run_analysis_job(
 @router.post(
     "", response_model=BatchUploadOut, status_code=201, dependencies=[Depends(require_api_key)]
 )
-async def upload_batch(
+def upload_batch(
     project_id: int,
     db: Annotated[Session, Depends(get_db)],
     settings: Annotated[Settings, Depends(get_app_settings)],
@@ -269,7 +269,7 @@ async def upload_batch(
     schema, importance_weights = _resolve_schema_weights(db, reference_row)
 
     try:
-        data, filename = await read_upload_capped(file, settings)
+        data, filename = read_upload_capped_sync(file, settings)
         frame = read_upload(data, filename, settings)
     except IngestionError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

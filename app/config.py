@@ -97,6 +97,10 @@ class Settings(BaseSettings):
         default=False,
         description="Allow webhook hosts resolving to private/loopback IPs (local dev only).",
     )
+    webhook_background_dispatch: bool = Field(
+        default=True,
+        description="Dispatch webhook alerts on a background thread (no retry sleeps in the request path).",
+    )
 
     @computed_field  # type: ignore[prop-decorator]
     @property

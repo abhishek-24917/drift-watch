@@ -9,8 +9,9 @@ import json
 import logging
 import time
 import uuid
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, MutableMapping
 from contextlib import asynccontextmanager
+from typing import Any
 
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -25,6 +26,70 @@ from app.config import Settings, get_settings
 from app.db.session import make_engine, make_session_factory
 
 logger = logging.getLogger("driftwatch")
+
+
+class RequestIdMiddleware:
+    """Pure-ASGI request-id + security-header middleware.
+
+    Unlike BaseHTTPMiddleware it does not buffer responses and it injects
+    headers on every response start — including error-envelope 500s from
+    the registered exception handlers (Phase 2 correctness).
+    """
+
+    def __init__(self, app: Any) -> None:
+        self.app = app
+
+    @property
+    def state(self) -> Any:
+        """Delegate to the wrapped app (tests/deps reach app.state)."""
+        return self.app.state
+
+    async def __call__(self, scope: MutableMapping[str, Any], receive: Any, send: Any) -> None:
+        if scope.get("type") != "http":
+            await self.app(scope, receive, send)
+            return
+        raw_headers = {
+            k.decode("latin1").lower(): v.decode("latin1") for k, v in scope.get("headers", [])
+        }
+        request_id = raw_headers.get("x-request-id") or uuid.uuid4().hex
+        scope.setdefault("state", {})["request_id"] = request_id
+        start = time.perf_counter()
+        status = 500
+
+        async def send_wrapper(message: MutableMapping[str, Any]) -> None:
+            nonlocal status
+            if message.get("type") == "http.response.start":
+                status = int(message.get("status", 500))
+                skip = {
+                    b"x-request-id",
+                    b"x-content-type-options",
+                    b"x-frame-options",
+                    b"referrer-policy",
+                }
+                headers = [(k, v) for k, v in message.get("headers", []) if k.lower() not in skip]
+                headers += [
+                    (b"x-request-id", request_id.encode()),
+                    (b"x-content-type-options", b"nosniff"),
+                    (b"x-frame-options", b"DENY"),
+                    (b"referrer-policy", b"strict-origin-when-cross-origin"),
+                ]
+                message = {**message, "headers": headers}
+            elif message.get("type") == "http.response.body" and not message.get(
+                "more_body", False
+            ):
+                logger.info(
+                    "request",
+                    extra={
+                        "request_id": request_id,
+                        "method": scope.get("method"),
+                        "path": scope.get("path"),
+                        "status": status,
+                        "duration_ms": round((time.perf_counter() - start) * 1000, 2),
+                    },
+                )
+            await send(message)
+
+        await self.app(scope, receive, send_wrapper)
 
 
 class JsonFormatter(logging.Formatter):
@@ -75,6 +140,38 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             settings.expected_workers,
             extra={"request_id": "startup"},
         )
+    # Startup sweep: batches left pending/processing by a crashed previous
+    # process (background analysis) are marked failed instead of stranded.
+    factory = getattr(app.state, "session_factory", None)
+    if factory is not None:
+        try:
+            from app.db.models import Batch
+
+            session = factory()
+            try:
+                stale = (
+                    session.query(Batch).filter(Batch.status.in_(["pending", "processing"])).all()
+                )
+                for stale_batch in stale:
+                    stale_batch.status = "failed"
+                    stale_batch.error_message = (
+                        "marked failed on startup: previous process exited "
+                        "before background analysis completed"
+                    )
+                if stale:
+                    session.commit()
+                    logger.warning(
+                        "marked %s stale background batch(es) failed on startup",
+                        len(stale),
+                        extra={"request_id": "startup"},
+                    )
+            finally:
+                session.close()
+        except Exception:
+            logger.warning(
+                "stale-batch sweep skipped (tables may not exist yet)",
+                extra={"request_id": "startup"},
+            )
     if settings is not None and settings.report_scheduler_enabled:
         import asyncio
 
@@ -119,31 +216,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_headers=["*"],
     )
 
-    @app.middleware("http")
-    async def request_id_and_logging(
-        request: Request, call_next: Callable[[Request], Awaitable[object]]
-    ) -> object:
-        request_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex
-        request.state.request_id = request_id
-        start = time.perf_counter()
-        response = await call_next(request)
-        duration_ms = round((time.perf_counter() - start) * 1000, 2)
-        logger.info(
-            "request",
-            extra={
-                "request_id": request_id,
-                "method": request.method,
-                "path": request.url.path,
-                "status": getattr(response, "status_code", None),
-                "duration_ms": duration_ms,
-            },
-        )
-        response.headers["X-Request-ID"] = request_id  # type: ignore[attr-defined]
-        # Security headers (Phase 10 hardening): no-sniff, no framing, minimal referrer.
-        response.headers["X-Content-Type-Options"] = "nosniff"  # type: ignore[attr-defined]
-        response.headers["X-Frame-Options"] = "DENY"  # type: ignore[attr-defined]
-        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"  # type: ignore[attr-defined]
-        return response
+    # NOTE: RequestIdMiddleware wraps the whole app at return time (below),
+    # outside ServerErrorMiddleware, so even unhandled-exception 500s get
+    # request-id + security headers. CORS stays a normal user middleware.
 
     @app.exception_handler(StarletteHTTPException)
     async def http_exception_handler(request: Request, exc: StarletteHTTPException) -> JSONResponse:
@@ -220,7 +295,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     if frontend_dir.is_dir():
         app.mount("/", StaticFiles(directory=str(frontend_dir), html=True), name="static")
 
-    return app
+    return RequestIdMiddleware(app)  # type: ignore[return-value]
 
 
 app = create_app()

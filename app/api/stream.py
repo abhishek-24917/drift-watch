@@ -8,6 +8,7 @@ from typing import Annotated, Any
 
 import pandas as pd
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -120,11 +121,18 @@ async def start_stream(
     existing = _MANAGERS.get(project_id)
     if existing is not None and existing.status in {"running", "paused"}:
         raise HTTPException(status_code=409, detail="A stream is already active for this project.")
+    # Scenario generation + ADWIN construction are CPU-bound; keep them off
+    # the event loop (sync def endpoints would also work, but starting the
+    # manager needs the running loop this async context provides).
     try:
-        simulation = generate_scenario(payload.scenario, seed=payload.seed, n_rows=payload.n_rows)
+        simulation = await run_in_threadpool(
+            generate_scenario, payload.scenario, seed=payload.seed, n_rows=payload.n_rows
+        )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    processor = _build_processor(project, db, simulation.frame, payload.delta)
+    processor = await run_in_threadpool(
+        _build_processor, project, db, simulation.frame, payload.delta
+    )
     factory: sessionmaker[Session] = request.app.state.session_factory
     manager = StreamManager(
         processor,
