@@ -177,7 +177,7 @@ def severity_from_psi(psi: float, config: DriftConfig) -> str:
 
 @dataclass
 class FeatureDriftResult:
-    """Per-feature drift outcome (one row of feature_drift_results in Phase 2)."""
+    """Per-feature drift outcome (one row of feature_drift_results)."""
 
     feature: str
     test: str  # "ks" | "chi2"

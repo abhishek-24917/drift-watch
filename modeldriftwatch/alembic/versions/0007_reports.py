@@ -1,4 +1,4 @@
-"""Phase 8: reports table.
+"""reports table.
 
 Revision ID: 0007
 Revises: 0006

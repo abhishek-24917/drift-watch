@@ -1,1 +1,1 @@
-"""Detector benchmark harness (Phase 9)."""
+"""Detector benchmark harness ."""

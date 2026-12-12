@@ -1,4 +1,4 @@
-"""Known-answer tests for numerical drift (Phase 1 methodology §1)."""
+"""Known-answer tests for numerical drift ."""
 
 import numpy as np
 import pandas as pd

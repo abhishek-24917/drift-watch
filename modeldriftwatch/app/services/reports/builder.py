@@ -1,6 +1,6 @@
 """Monitoring report builder: HTML (embedded Plotly) + JSON payload.
 
-Sections (brief Phase 8): executive summary + recommendation, four-signal
+Sections: executive summary + recommendation, four-signal
 status, drifted-feature table with plots, quality findings, multivariate
 summary, performance before/after with CIs, stream timeline, challenger
 comparison, methodology/thresholds, reproducibility block, and an Evidently

@@ -33,7 +33,7 @@ class RequestIdMiddleware:
 
     Unlike BaseHTTPMiddleware it does not buffer responses and it injects
     headers on every response start — including error-envelope 500s from
-    the registered exception handlers (Phase 2 correctness).
+    the registered exception handlers .
     """
 
     def __init__(self, app: Any) -> None:
@@ -135,7 +135,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         logger.warning(
             "worker-count mismatch: detected %s worker(s) via env, expected %s — "
             "stream manager and report scheduler are single-process per worker "
-            "and will diverge across workers (issue #8)",
+            "and will diverge across workers ",
             settings.detected_worker_count(),
             settings.expected_workers,
             extra={"request_id": "startup"},

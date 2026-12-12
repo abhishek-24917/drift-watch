@@ -1,6 +1,6 @@
 """SQLAlchemy 2.0 declarative models.
 
-Phase 0: ``projects``. Phase 2 adds model versions, reference datasets,
+``projects``. Later migrations add model versions, reference datasets,
 batches, predictions, drift runs and per-feature results.
 Later-phase tables (stream_events, performance_snapshots, challengers,
 recommendations, reports, alerts) arrive with their phases (ADR-003).

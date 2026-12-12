@@ -1,4 +1,4 @@
-"""Report generation (HTML+JSON), download, scheduled generation (Phase 8)."""
+"""Report generation (HTML+JSON), download, scheduled generation ."""
 
 from collections.abc import Iterator
 

@@ -1,4 +1,4 @@
-"""End-to-end smoke: create → reference → drifted batch → labels → RETRAIN + report (Phase 10)."""
+"""End-to-end smoke: create → reference → drifted batch → labels → RETRAIN + report ."""
 
 from collections.abc import Iterator
 

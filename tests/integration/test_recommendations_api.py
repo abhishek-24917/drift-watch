@@ -1,4 +1,4 @@
-"""Recommendation auto-evaluation on batch upload + alerts (Phase 6 API)."""
+"""Recommendation auto-evaluation on batch upload + alerts ."""
 
 from collections.abc import Iterator
 
@@ -130,7 +130,7 @@ def test_stationary_batch_no_action(client: TestClient) -> None:
 
 
 def test_delayed_labels_fallback_reaches_retrain(client: TestClient) -> None:
-    """Issue #10: newest batch unlabeled (delayed labels) must not hide measured
+    """newest batch unlabeled (delayed labels) must not hide measured
     degradation from the most recent labeled batch."""
     pid = client.post(
         "/api/v1/projects", json={"name": "rec-delayed", "task_type": "regression"}

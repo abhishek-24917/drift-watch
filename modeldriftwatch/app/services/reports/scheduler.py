@@ -2,7 +2,7 @@
 
 Each tick, projects whose latest drift run is newer than their last scheduled
 report get a fresh scheduled report. The loop runs as a single asyncio task
-in the app process (single-instance assumption documented in Phase 10).
+in the app process (single-instance assumption).
 """
 
 import asyncio

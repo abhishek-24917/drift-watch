@@ -1,4 +1,4 @@
-"""Benchmark results endpoint serves the committed harness output (Phase 9)."""
+"""Benchmark results endpoint serves the committed harness output ."""
 
 from collections.abc import Iterator
 

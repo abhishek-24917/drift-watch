@@ -1,4 +1,4 @@
-"""Phase 6: recommendations + alerts tables.
+"""recommendations + alerts tables.
 
 Revision ID: 0006
 Revises: 0005

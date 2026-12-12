@@ -3,7 +3,7 @@
 Model-less mode is the default: register metadata + schema with NO artifact.
 Uploading a pickle/joblib artifact is gated by ALLOW_MODEL_UPLOAD (RCE risk)
 and, even when allowed locally, the artifact is stored but never loaded or
-executed by ModelDriftWatch in Phase 2 (subprocess loading is Phase 10 hardening).
+executed by ModelDriftWatch (subprocess loading is future hardening work).
 """
 
 import uuid

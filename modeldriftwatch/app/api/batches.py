@@ -1,6 +1,6 @@
 """Batch upload → drift analysis → persisted drift run.
 
-Default path is synchronous (analysis inline, Phase 2 behavior). Opt-in
+Default path is synchronous (analysis inline by default). Opt-in
 ``?async=true`` persists the batch as ``pending`` and runs the same analysis
 in a background task (status lifecycle on the batch row; poll
 ``GET /batches/{batch_id}``) — for very large frames where holding the

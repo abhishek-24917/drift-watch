@@ -1,4 +1,4 @@
-"""Phase 0 baseline: projects table.
+"""Projects table.
 
 Revision ID: 0001
 Revises:

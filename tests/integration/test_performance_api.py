@@ -1,4 +1,4 @@
-"""Delayed labels → snapshots → before/after comparison (Phase 3 API)."""
+"""Delayed labels → snapshots → before/after comparison ."""
 
 from collections.abc import Iterator
 

@@ -1,4 +1,4 @@
-"""Performance metrics + bootstrap before/after comparison (Phase 3)."""
+"""Performance metrics + bootstrap before/after comparison ."""
 
 import numpy as np
 import pytest

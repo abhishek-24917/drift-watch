@@ -1,7 +1,7 @@
 """Synthetic electricity-consumption stream + drift scenarios (offline, seeded).
 
 Ground truth is recorded in the injection log so detection quality can be
-scored (Phase 9 benchmarks). Columns: timestamp, temperature, hour, dow,
+scored . Columns: timestamp, temperature, hour, dow,
 consumption (target), prediction. The champion "model" predicts consumption
 as 0.9*consumption + noise in the base regime; scenarios that change the
 relationship (concept drift) break that predictor without moving inputs.

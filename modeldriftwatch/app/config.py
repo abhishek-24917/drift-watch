@@ -71,7 +71,7 @@ class Settings(BaseSettings):
     report_scheduler_enabled: bool = False
     report_interval_seconds: int = 3600
     # Single-process features (stream manager registry, report scheduler) live
-    # in-process; multi-worker deploys would diverge silently (issue #8).
+    # in-process; multi-worker deploys would diverge silently .
     require_single_worker: bool = Field(
         default=True,
         description="Refuse stream starts when a multi-worker deployment is detected.",

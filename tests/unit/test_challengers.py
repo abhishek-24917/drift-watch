@@ -1,4 +1,4 @@
-"""River prequential + LightGBM window challengers, margin rule (Phase 5)."""
+"""River prequential + LightGBM window challengers, margin rule ."""
 
 import numpy as np
 import pandas as pd

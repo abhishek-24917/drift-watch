@@ -1,4 +1,4 @@
-"""Challenger run + promote flow against the API (Phase 5)."""
+"""Challenger run + promote flow against the API ."""
 
 from collections.abc import Iterator
 
@@ -157,7 +157,7 @@ def test_promote_with_reference_reset(client: TestClient) -> None:
 
 
 def test_challengers_use_categorical_features(client: TestClient) -> None:
-    """Issue #9: categorical features are one-hot encoded into the challenger
+    """categorical features are one-hot encoded into the challenger
     dataset instead of being dropped."""
     from modeldriftwatch.app.services.incremental.dataset import collect_labeled_dataset
 

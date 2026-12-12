@@ -1,4 +1,4 @@
-"""Categorical drift + data-quality checks (Phase 1 methodology §2–§3)."""
+"""Categorical drift + data-quality checks ."""
 
 import numpy as np
 import pandas as pd
@@ -93,7 +93,7 @@ def test_aggregate_importance_weighted_share() -> None:
 
 
 def test_quality_checks_exclude_non_feature_columns() -> None:
-    # Issue #10: a scored batch has no target column yet and row_key values
+    # a scored batch has no target column yet and row_key values
     # legitimately leave the reference envelope; neither is a pipeline break.
     rng = _rng(9)
     ref = pd.DataFrame(

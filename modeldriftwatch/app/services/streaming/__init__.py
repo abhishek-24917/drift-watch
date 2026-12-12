@@ -1,1 +1,1 @@
-"""Streaming detection + simulator (Phase 4)."""
+"""Streaming detection + simulator ."""

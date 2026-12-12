@@ -1,4 +1,4 @@
-"""Frontend is served by the app itself (no build step): shell + modules + CSS (Phase 7)."""
+"""Frontend is served by the app itself (no build step): shell + modules + CSS ."""
 
 from collections.abc import Iterator
 

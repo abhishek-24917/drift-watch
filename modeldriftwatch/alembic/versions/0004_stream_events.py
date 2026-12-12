@@ -1,4 +1,4 @@
-"""Phase 4: stream_events table.
+"""stream_events table.
 
 Revision ID: 0004
 Revises: 0003
