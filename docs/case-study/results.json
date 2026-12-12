@@ -11,7 +11,9 @@
   "last_accuracy": 0.807,
   "min_accuracy": 0.549,
   "recommendation_counts": {
-    "INVESTIGATE": 34,
+    "RETRAIN": 28,
+    "MONITOR": 3,
+    "INVESTIGATE": 3,
     "null": 2
   }
 }
