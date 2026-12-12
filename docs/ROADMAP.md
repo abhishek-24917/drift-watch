@@ -5,8 +5,8 @@
 - **Single-process stream manager + report scheduler** — in-memory state per
   process; multi-worker deploys diverge.
   [#8](https://github.com/abhishek-24917/modeldriftwatch/issues/8)
-- **Numeric-only challengers** — categorical features are dropped before
-  River/LightGBM evaluation. [#9](https://github.com/abhishek-24917/modeldriftwatch/issues/9)
+- ~~**Numeric-only challengers**~~ — fixed 2026-12-12 (issue #9): categorical features are one-hot encoded (cap 50 levels) into the challenger dataset.
+  [#9](https://github.com/abhishek-24917/modeldriftwatch/issues/9)
 - ~~**RETRAIN rule conservatism**~~ — fixed 2026-12-12 (issue #10): root causes were delayed-label evaluation targeting the unlabeled newest batch, and quality schema checks firing R3 on non-feature columns. Elec2 rerun: RETRAIN in 28/34 evaluations.
   [#10](https://github.com/abhishek-24917/modeldriftwatch/issues/10)
 - **Unmeasured Docker footprint** — image size and peak RAM unverified;
@@ -16,7 +16,6 @@
 ## Next candidates (not committed)
 
 - Per-project webhook URLs and channels (vs one global webhook).
-- Categorical support in challengers (see #9).
 - Multi-seed / multi-delay reruns of the Elec2 case study, plus a second
   dataset with documented drift for comparison.
 - Background (queued) batch analysis instead of synchronous uploads for very
