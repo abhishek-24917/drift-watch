@@ -112,3 +112,56 @@ def test_challenger_run_without_labels_is_insufficient(client: TestClient) -> No
     assert body["n_labeled"] == 0
     assert all(c["status"] == "insufficient_labels" for c in body["challengers"])
     assert all(c["beats_champion"] is False for c in body["challengers"])
+
+
+def test_challengers_use_categorical_features(client: TestClient) -> None:
+    """Issue #9: categorical features are one-hot encoded into the challenger
+    dataset instead of being dropped."""
+    from app.services.incremental.dataset import collect_labeled_dataset
+
+    project = client.post(
+        "/api/v1/projects", json={"name": "challenger-cats", "task_type": "regression"}
+    )
+    pid = project.json()["id"]
+    rng = np.random.default_rng(3)
+
+    def cat_frame(n: int) -> pd.DataFrame:
+        temperature = rng.normal(20, 3, n)
+        region = rng.choice(["north", "south"], size=n)
+        target = 0.5 * temperature + np.where(region == "north", 4.0, 0.0) + rng.normal(0, 0.3, n)
+        return pd.DataFrame(
+            {
+                "row_key": [f"r{i}" for i in range(n)],
+                "temperature": temperature,
+                "region": region,
+                "prediction": target + rng.normal(0, 0.3, n),
+                "target": target,
+            }
+        )
+
+    ref = client.post(
+        f"/api/v1/projects/{pid}/reference",
+        files={"file": ("ref.csv", cat_frame(400).to_csv(index=False).encode(), "text/csv")},
+    )
+    assert ref.status_code == 201, ref.text
+    batch = client.post(
+        f"/api/v1/projects/{pid}/batches",
+        files={"file": ("b.csv", cat_frame(400).to_csv(index=False).encode(), "text/csv")},
+    )
+    assert batch.status_code == 201, batch.text
+
+    session_factory = client.app.state.session_factory  # type: ignore[attr-defined]
+    session = session_factory()
+    try:
+        dataset = collect_labeled_dataset(session, pid)
+    finally:
+        session.close()
+    assert "temperature" in dataset.features.columns
+    assert "region_north" in dataset.features.columns
+    assert "region_south" in dataset.features.columns
+    assert set(dataset.features["region_north"].unique()) <= {0.0, 1.0}
+    assert int(dataset.features["region_north"].sum()) > 0
+
+    run = client.post(f"/api/v1/projects/{pid}/challengers/run", json={})
+    assert run.status_code == 201, run.text
+    assert run.json()["n_labeled"] > 0
