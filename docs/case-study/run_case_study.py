@@ -13,7 +13,8 @@ Outputs (written next to this script):
 - results.json     headline numbers copied into docs/case-study.md
 - figures/*.html   Plotly figures (accuracy, drift signals over time)
 
-Run:  python docs/case-study/run_case_study.py
+Run:  python docs/case-study/run_case_study.py [--seed 7 --delay 5 --out-dir PATH]
+Defaults (seed 42, delay 2, this directory) reproduce the committed results.
 """
 
 from __future__ import annotations
@@ -44,7 +45,7 @@ def load_elec2() -> pd.DataFrame:
     return frame[["row_key", *FEATURES, "target"]]
 
 
-def main() -> None:
+def main(seed: int = 42, delay: int = 2, out_dir: Path = HERE) -> None:
     from app.config import Settings
     from app.db.models import Base
     from app.main import create_app
@@ -54,7 +55,7 @@ def main() -> None:
     frame = load_elec2()
     train = frame.iloc[:TRAIN_ROWS]
     rest = frame.iloc[TRAIN_ROWS:].reset_index(drop=True)
-    model = HistGradientBoostingClassifier(random_state=42)
+    model = HistGradientBoostingClassifier(random_state=seed)
     model.fit(train[FEATURES], train["target"])
     train_accuracy = float(model.score(train[FEATURES], train["target"]))
     rest = rest.copy()
@@ -87,7 +88,7 @@ def main() -> None:
             )
             accuracy: float | None = None
             action: str | None = None
-            if len(pending) > LABEL_DELAY_BATCHES:
+            if len(pending) > delay:
                 old_id, old_labels = pending.pop(0)
                 client.submit_labels(pid, old_id, old_labels)
                 snaps = raw.get(f"/api/v1/projects/{pid}/performance?limit=1").json()
@@ -110,7 +111,8 @@ def main() -> None:
             print(rows[-1])
 
     out = pd.DataFrame(rows)
-    out.to_csv(HERE / "results.csv", index=False)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out.to_csv(out_dir / "results.csv", index=False)
     labeled = out.dropna(subset=["latest_labeled_accuracy"])
     summary = {
         "dataset": "Elec2 (Electricity, NSW market) via River distribution",
@@ -129,16 +131,18 @@ def main() -> None:
         else None,
         "min_accuracy": float(labeled["latest_labeled_accuracy"].min()) if len(labeled) else None,
         "recommendation_counts": out["recommendation_action"].value_counts(dropna=False).to_dict(),
+        "seed": seed,
+        "label_delay_batches": delay,
     }
-    (HERE / "results.json").write_text(json.dumps(summary, indent=2, default=str))
-    _figures(out)
+    (out_dir / "results.json").write_text(json.dumps(summary, indent=2, default=str))
+    _figures(out, out_dir)
     print(json.dumps(summary, indent=2, default=str))
 
 
-def _figures(out: pd.DataFrame) -> None:
+def _figures(out: pd.DataFrame, out_dir: Path = HERE) -> None:
     import plotly.graph_objects as go
 
-    (HERE / "figures").mkdir(exist_ok=True)
+    (out_dir / "figures").mkdir(parents=True, exist_ok=True)
     x = out["row_start"]
     fig = go.Figure()
     fig.add_trace(
@@ -154,7 +158,7 @@ def _figures(out: pd.DataFrame) -> None:
         xaxis_title="stream row",
         yaxis_title="accuracy",
     )
-    fig.write_html(HERE / "figures" / "accuracy_over_time.html", full_html=True)
+    fig.write_html(out_dir / "figures" / "accuracy_over_time.html", full_html=True)
 
     fig2 = go.Figure()
     fig2.add_trace(
@@ -179,8 +183,15 @@ def _figures(out: pd.DataFrame) -> None:
         )
     )
     fig2.update_layout(title="Elec2 case study — drift signals per batch", xaxis_title="stream row")
-    fig2.write_html(HERE / "figures" / "drift_signals.html", full_html=True)
+    fig2.write_html(out_dir / "figures" / "drift_signals.html", full_html=True)
 
 
 if __name__ == "__main__":
-    main()
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--delay", type=int, default=2)
+    parser.add_argument("--out-dir", type=Path, default=HERE)
+    args = parser.parse_args()
+    main(seed=args.seed, delay=args.delay, out_dir=args.out_dir)

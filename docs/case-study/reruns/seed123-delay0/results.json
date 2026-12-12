@@ -1,0 +1,20 @@
+{
+  "dataset": "Elec2 (Electricity, NSW market) via River distribution",
+  "rows_total": 45312,
+  "train_rows": 10000,
+  "batch_rows": 1000,
+  "batches_streamed": 36,
+  "train_accuracy_on_train_window": 0.9009,
+  "batches_with_dataset_drift": 29,
+  "batches_with_prediction_drift": 26,
+  "first_accuracy": 0.905,
+  "last_accuracy": 0.8044871794871795,
+  "min_accuracy": 0.549,
+  "recommendation_counts": {
+    "RETRAIN": 28,
+    "INVESTIGATE": 5,
+    "MONITOR": 3
+  },
+  "seed": 123,
+  "label_delay_batches": 0
+}
