@@ -1,15 +1,15 @@
-# Render Blueprint — verified against Render's free-tier docs (Dec 2026):
+# Render Blueprint - verified against Render's free-tier docs (Dec 2026):
 # - Free web: 512 MB RAM, spins down after 15 min idle (~1 min wake), 750 instance-hours/month.
-# - Free Postgres: 1 GB, ONE per workspace, expires 30 days after creation (+14d grace, then deleted).
-# - Free services have an EPHEMERAL filesystem (no persistent disks): uploaded Parquet files
-#   vanish on restart/redeploy/spin-down. Fallback chosen: DRIFTWATCH_SEED_DEMO=true makes the
-#   container CMD re-seed the demo (project + uploads) on boot whenever the reference file is
-#   missing, so the public demo always comes back populated. For durable user data, upgrade
-#   the Postgres plan (and/or attach a paid persistent disk) — see README "Deployment".
-# Durable free alternatives without editing code: (A) SQLite fallback
-# DRIFTWATCH_DATABASE_URL=sqlite:///./data/demo.db (single-node), or (B) point
-# DRIFTWATCH_DATABASE_URL at an external free Postgres (e.g. Neon/Supabase free
-# tier) and delete the databases: block below. See docs/deployment.md.
+# - Free Postgres expires 30 days after creation, so this Blueprint does NOT
+#   provision one: the demo defaults to in-container SQLite
+#   (DRIFTWATCH_DATABASE_URL=sqlite:////app/data/demo.db) with seed-on-boot.
+#   Free filesystems are ephemeral: uploads/DB file vanish on
+#   restart/redeploy/spin-down, and the boot CMD re-seeds the demo whenever
+#   its reference file is missing, so the public demo always comes back.
+# - For durable Postgres instead: delete the DATABASE_URL env below, add a
+#   databases: block (or point DATABASE_URL at an external free Postgres,
+#   e.g. Neon/Supabase) and set DRIFTWATCH_SEED_DEMO as needed.
+#   See docs/deployment.md.
 services:
   - type: web
     name: modeldriftwatch
@@ -30,11 +30,4 @@ services:
       - key: DRIFTWATCH_SEED_DEMO
         value: "true"
       - key: DRIFTWATCH_DATABASE_URL
-        fromDatabase:
-          name: modeldriftwatch-db
-          property: connectionString
-databases:
-  - name: modeldriftwatch-db
-    databaseName: driftwatch
-    user: driftwatch
-    plan: free
+        value: "sqlite:////app/data/demo.db"
