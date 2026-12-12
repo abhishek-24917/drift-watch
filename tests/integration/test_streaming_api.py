@@ -1,4 +1,4 @@
-"""Streaming API: synchronous simulation, async stream + SSE, persisted events (Phase 4)."""
+"""Streaming API: synchronous simulation, async stream + SSE, persisted events ."""
 
 import time
 from collections.abc import Iterator
@@ -67,7 +67,7 @@ def test_simulate_unknown_scenario_422(client: TestClient) -> None:
 
 
 def test_stream_start_refused_when_multiworker_detected(client: TestClient, monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    # Issue #8: stream state is per-process; refuse starts under detected
+    # stream state is per-process; refuse starts under detected
     # multi-worker deployments instead of silently diverging.
     monkeypatch.setenv("WEB_CONCURRENCY", "4")
     pid = _project(client, name="multiworker-project")

@@ -42,8 +42,7 @@ def quality_checks(
     ``excluded_columns`` carries non-feature roles (target/prediction/id):
     a scored batch legitimately has no ``target`` column until delayed labels
     arrive, and ``row_key`` values legitimately fall outside the reference
-    envelope — neither is a pipeline break (issue #10: such findings fired
-    R3_quality_critical on every Elec2 batch and masked RETRAIN).
+    envelope — neither is a pipeline break .
     """
     findings: list[QualityFinding] = []
     ref_cols = [c for c in reference.columns if c not in excluded_columns]

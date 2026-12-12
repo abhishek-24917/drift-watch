@@ -1,4 +1,4 @@
-"""Champion-vs-challenger comparison: margin rule + evidence (Phase 5).
+"""Champion-vs-challenger comparison: margin rule + evidence .
 
 ``vs_champion_delta`` is signed so positive always means "challenger better":
 regression primary RMSE → champion − challenger; classification F1 →

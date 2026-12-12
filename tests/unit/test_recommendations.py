@@ -1,4 +1,4 @@
-"""Every row of the recommendation decision table (Phase 6)."""
+"""Every row of the recommendation decision table ."""
 
 from modeldriftwatch.app.services.recommend.rules import RecommendationInputs, evaluate
 

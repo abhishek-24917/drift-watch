@@ -5,13 +5,13 @@ dual-gate drift decision (significant AND practically meaningful) →
 dataset-level rule (drifted-share ≥ ``dataset_drift_share``, default 0.5).
 
 Sample-size safeguard: batches smaller than ``min_batch_size`` rows are flagged
-``low_confidence``; callers (recommendation engine, Phase 6) must not raise
+``low_confidence``; callers (recommendation engine) must not raise
 CRITICAL alerts from them.
 
 Feature roles: ``"numerical"`` | ``"categorical"``. When not supplied, roles are
 inferred from pandas dtypes (numeric → numerical, everything else categorical).
 Target/prediction columns are excluded by the caller via ``feature_roles``
-(e.g. Phase 2 schema marks them separately; prediction drift is compared in
+(e.g. the ingestion schema marks them separately; prediction drift is compared in
 its own run so the four signals stay separate).
 """
 

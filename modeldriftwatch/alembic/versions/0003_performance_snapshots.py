@@ -1,4 +1,4 @@
-"""Phase 3: performance_snapshots table.
+"""performance_snapshots table.
 
 Revision ID: 0003
 Revises: 0002

@@ -1,4 +1,4 @@
-"""Benchmark harness: scoring logic on a small run + aggregate semantics (Phase 9)."""
+"""Benchmark harness: scoring logic on a small run + aggregate semantics ."""
 
 from benchmarks.run_benchmarks import DETECTORS, aggregate, evaluate_run
 

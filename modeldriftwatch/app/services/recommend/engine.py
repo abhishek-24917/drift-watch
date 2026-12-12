@@ -1,8 +1,8 @@
 """Recommendation engine: build inputs from persisted project state, persist result + alert.
 
-Performance status comes from the Phase 3 bootstrap comparison (reference or
+Performance status comes from the bootstrap comparison (reference or
 earliest labeled batch as baseline vs the drift run's batch); challenger
-verdicts come from the latest Phase 5 snapshots; stream counts from
+verdicts come from the latest challenger snapshots; stream counts from
 ``stream_events``. The engine itself is a pure function of
 ``RecommendationInputs`` (see rules.py) — this module only gathers evidence.
 """
@@ -51,7 +51,7 @@ def _performance_for_run(
         # Delayed-label lag: the latest batch is unlabeled yet, but an older
         # batch may already have labels. Fall back to the most recent labeled
         # batch so measured degradation is not invisible (Elec2 case study,
-        # issue #10: RETRAIN never fired because evaluation always targeted
+        # RETRAIN never fired because evaluation always targeted
         # the still-unlabeled newest batch).
         candidates = (
             db.query(Batch)

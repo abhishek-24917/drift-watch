@@ -1,4 +1,4 @@
-"""Phase 5: challenger_snapshots table.
+"""challenger_snapshots table.
 
 Revision ID: 0005
 Revises: 0004

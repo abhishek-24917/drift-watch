@@ -1,4 +1,4 @@
-"""Benchmark results endpoint (Phase 9): serves benchmarks/results/summary.json."""
+"""Benchmark results endpoint : serves benchmarks/results/summary.json."""
 
 import json
 from pathlib import Path

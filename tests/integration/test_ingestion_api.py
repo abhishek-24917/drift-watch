@@ -1,4 +1,4 @@
-"""Phase 2 end-to-end (API level): project → model-less reference → batches → drift runs."""
+"""End-to-end (API level): project → model-less reference → batches → drift runs."""
 
 import io
 from collections.abc import Iterator

@@ -1,4 +1,4 @@
-"""ADWIN/error-stream monitors + simulator scenarios (Phase 4, river 0.27 protocol)."""
+"""ADWIN/error-stream monitors + simulator scenarios ."""
 
 import asyncio
 

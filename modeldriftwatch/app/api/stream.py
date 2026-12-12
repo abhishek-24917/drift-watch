@@ -114,7 +114,7 @@ async def start_stream(
             status_code=503,
             detail=(
                 "Live streams require a single-worker deployment: stream state is "
-                "per-process (issue #8). Run with one worker, or set "
+                "per-process . Run with one worker, or set "
                 "DRIFTWATCH_REQUIRE_SINGLE_WORKER=false to accept per-worker state."
             ),
         )

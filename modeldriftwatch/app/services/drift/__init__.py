@@ -1,6 +1,6 @@
 """Drift statistics: numerical KS/PSI/effect-size, categorical chi-square/PSI,
-data-quality checks, and the dataset-level aggregate (Phase 1; see docs/methodology.md).
-Isolation-Forest multivariate checks land in Phase 2 with reference ingestion.
+data-quality checks, and the dataset-level aggregate .
+Isolation-Forest multivariate checks land with reference ingestion.
 """
 
 from modeldriftwatch.app.services.drift.aggregate import (

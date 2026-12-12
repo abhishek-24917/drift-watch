@@ -1,4 +1,4 @@
-"""Health/readiness smoke tests (Phase 0)."""
+"""Health/readiness smoke tests ."""
 
 from fastapi.testclient import TestClient
 

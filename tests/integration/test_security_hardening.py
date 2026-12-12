@@ -1,4 +1,4 @@
-"""Phase 10 security hardening: headers, path traversal, upload caps."""
+"""Security hardening: headers, path traversal, upload caps."""
 
 from collections.abc import Iterator
 from pathlib import Path

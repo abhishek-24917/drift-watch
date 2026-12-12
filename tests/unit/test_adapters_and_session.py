@@ -1,4 +1,4 @@
-"""River adapter verified (Phase 4); session_scope commits/rolls back."""
+"""River adapter verified ; session_scope commits/rolls back."""
 
 from modeldriftwatch.app.adapters.evidently_adapter import cross_check_drift
 from modeldriftwatch.app.adapters.river_adapter import make_adwin
@@ -9,8 +9,8 @@ from sqlalchemy import text
 
 
 def test_adapters_not_yet_implemented() -> None:
-    # Evidently adapter: Phase 1 (tested in test_evidently_crosscheck.py).
-    # River adapter: Phase 4 — factory returns a protocol-conforming detector.
+    # Evidently adapter (tested in test_evidently_crosscheck.py).
+    # River adapter — factory returns a protocol-conforming detector.
     assert callable(cross_check_drift)
     detector = make_adwin(delta=0.002)
     assert detector.update(1.0) is None  # river 0.27: update returns None

@@ -1,4 +1,4 @@
-"""Multivariate Isolation Forest + ingestion helpers (Phase 2)."""
+"""Multivariate Isolation Forest + ingestion helpers ."""
 
 from pathlib import Path
 

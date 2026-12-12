@@ -25,6 +25,12 @@ and KS p-values cross-checked against Evidently's DataDriftPreset (PSI and
 chi-square are this project's own implementations — see `docs/methodology.md`); River provides streaming detectors and
 online challengers.
 
+### How this compares
+
+- **Evidently** is primarily an embedded reporting/snapshot-testing toolkit you run inside your own pipeline or notebooks. We use its DataDriftPreset only as an independent KS cross-check; ModelDriftWatch is a standing service (API, persistence, UI, alerts) built around delayed labels and actionable recommendations.
+- **NannyML** is oriented toward post-hoc analysis functions over dataframes. ModelDriftWatch instead keeps history in Postgres, serves SSE streams, evaluates challenger models, and fires webhooks on escalation.
+- Neither replaces the others; if you already use them in-batch, ModelDriftWatch complements them with the operational layer (history, labels workflow, alerting).
+
 ## Screenshots
 
 ![Project overview — recommendation with four separate signals](docs/screenshots/overview.jpg)
@@ -36,14 +42,14 @@ online challengers.
 - Live URL: https://modeldriftwatch.onrender.com *(seeded demo; free tier sleeps when idle — first load may take ~1 minute to wake)*
 - Demo GIF: ![Live demo walkthrough](docs/demo.gif) *(captured from the live deployment above: seeded project overview → drift explorer → performance)*
 
-Try it seeded and locally in 3 minutes:
+30-second demo (live link above, or locally seeded):
 
-1. `make up`, open http://localhost:8000, open the seeded `demo-electricity` project.
-2. Drift explorer: the shifted batch's drifted features (PSI, BH-adjusted p, severity).
-3. Performance: submit delayed labels — degradation is *measured*, and only then does the recommendation say `RETRAIN`.
-4. Live stream: run `concept_no_input_drift` (inputs stable, error-ADWIN fires), then `covariate_no_perf_loss` (temperature ADWIN fires, error stream silent).
+1. Open the demo → **demo-electricity** project → overview already shows **RETRAIN / CRITICAL** with the four signals separated.
+2. **Drift explorer**: `temperature` drifted (PSI, BH-adjusted p, severity) — that's data drift.
+3. **Performance**: 750/750 labels present and RMSE degradation *measured* with a bootstrap CI — that's why it may say RETRAIN (drift alone never does).
+4. **Live stream (simulator)**: run `concept_no_input_drift` (inputs stable, error-ADWIN fires), then `covariate_no_perf_loss` (temperature ADWIN fires, error stream silent).
 
-## Quickstart (3 minutes)
+## Quickstart
 
 ```bash
 cp .env.example .env
@@ -56,13 +62,13 @@ Without Docker (Python 3.11+; Docker is the canonical path):
 ```bash
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -e ".[dev,all]"
-python -m alembic upgrade head        # needs DRIFTWATCH_DATABASE_URL (see .env.example)
-python scripts/seed_demo.py           # optional seeded demo
-uvicorn modeldriftwatch.app.main:app --reload
+modeldriftwatch db upgrade              # needs DRIFTWATCH_DATABASE_URL (see .env.example)
+python scripts/seed_demo.py             # optional seeded demo
+modeldriftwatch serve --port 8000       # or: uvicorn modeldriftwatch.app.main:app --reload
 ```
 
-Base install (core monitoring only, no river/evidently/lightgbm):
-`pip install modeldriftwatch` — see [extras](#sdk-and-cli).
+Install shapes: `pip install modeldriftwatch` (SDK/CLI + drift math, no server),
+`pip install "modeldriftwatch[server]"` (API/UI), `.[all]` (everything) — see [extras](#sdk-and-cli).
 
 ## SDK and CLI
 
@@ -165,6 +171,9 @@ Reproducible via `python docs/case-study/run_case_study.py` and
 - **Auth fails closed**: if `DRIFTWATCH_API_KEY` is unset, all mutating
   routes return 401 unless you explicitly set `DRIFTWATCH_AUTH_DISABLED=true`
   (local development only). The key is compared with `secrets.compare_digest`.
+  **Reads are unauthenticated** (project/recommendation/alert lists, health) —
+  deploy behind your own gateway if that data is sensitive. Exceptions:
+  report downloads and webhook-config reads/writes require the key.
 - Uploads are size/row/column capped **during transfer and parsing**
   (chunked reads abort at the byte cap; CSV row cap and Parquet
   row/column caps are enforced from headers/metadata before full parse),
@@ -189,16 +198,14 @@ unavailable), SQLite fallback mode, and external-free-Postgres options in
 ## Project structure
 
 ```
-app/            FastAPI app: api routers, services (drift/streaming/performance/
-                challengers/recommend/reports/alerts), db models, static SPA
-client/         httpx SDK + argparse CLI (modeldriftwatch command)
+modeldriftwatch/  Single import package: app/ (FastAPI server: api, services,
+                 db models, static SPA, alembic migrations) + client/ (SDK/CLI)
 examples/       pipeline_integration.py (scheduled-job example)
 benchmarks/     detector harness + saved results (benchmarks/results/)
 docs/           methodology, ADRs (decisions.md), architecture, deployment,
                 case-study.md + case-study/, baseline.md, ROADMAP.md
 scripts/        seed_demo.py, screenshots.py (Playwright, optional)
 tests/          unit / integration / e2e (SQLite-backed)
-alembic/        migrations
 ```
 
 ## Development
@@ -206,14 +213,14 @@ alembic/        migrations
 ```bash
 make test        # pytest with coverage (floor: 85%)
 make lint        # ruff check + format check
-make typecheck   # mypy (strict) on app/
+make typecheck   # mypy (strict) on the modeldriftwatch package
 make benchmark   # detector harness -> benchmarks/results/
 make seed        # seeded demo data
 make up          # docker compose up --build
 ```
 
-Conventional Commits, one logical change per commit; see `docs/CHANGES_EXPLAINED.md`
-for a phase-by-phase account of the v0.2.0 work.
+Conventional Commits, one logical change per commit; see `CONTRIBUTING.md`
+for setup and the PR gates.
 
 ## Roadmap
 
@@ -224,6 +231,13 @@ See [`docs/ROADMAP.md`](docs/ROADMAP.md) and the GitHub issues linked there.
 Issues and PRs welcome. Please run `make lint typecheck test` before opening
 a PR, keep commits atomic with Conventional Commits, and don't weaken tests
 or the coverage floor to make something pass.
+
+## Built with AI assistance
+
+This project was built with heavy assistance from AI coding tools, under human
+direction and review: every change went through branch/PR review with CI
+(tests, coverage gate, lint, type checks) before merging, and all reported
+measurements come from scripts whose outputs are saved in this repo.
 
 ## License
 

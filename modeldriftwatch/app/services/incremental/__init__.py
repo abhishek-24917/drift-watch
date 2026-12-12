@@ -1,4 +1,4 @@
-"""Champion-vs-challenger incremental learning (Phase 5)."""
+"""Champion-vs-challenger incremental learning ."""
 
 from modeldriftwatch.app.services.incremental.evaluate import ChallengerConfig, evaluate_challenger
 from modeldriftwatch.app.services.incremental.lgbm_challenger import train_window_challenger

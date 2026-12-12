@@ -1,4 +1,4 @@
-"""Phase 2 ingestion schema: model_versions, reference_datasets, batches,
+"""Ingestion schema: model_versions, reference_datasets, batches,
 predictions, drift_runs, feature_drift_results.
 
 Revision ID: 0002
