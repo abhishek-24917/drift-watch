@@ -16,25 +16,24 @@ report builder degrades to `"available": false` for the Evidently appendix.
 
 ## Measured footprint (2026-12-11, honest limits)
 
-- **Docker image size: 1.53 GB** (measured 2026-12-12) — measured by the CI `docker-build` job on
-  run 48779538521 (`docker images modeldriftwatch:ci`), the `.[all]` image.
-  Re-measure locally with `docker build -t modeldriftwatch . && docker images modeldriftwatch`.
+- **Docker image size: 1.23 GB slim** (`[server,streaming,challengers]`, no Evidently stack) — measured 2026-12-12 by the CI `docker-build` job on run 49021755381 (`docker images modeldriftwatch:ci`). The full `.[all]` image measured 1.53 GB (run 48779538521). Re-measure locally with `docker build -t modeldriftwatch . && docker images modeldriftwatch`.
 - **Idle RAM (local proxy, not Docker): ~215 MB working set** for the uvicorn
   process tree (base install, SQLite, `/health` only, Python 3.13.7, Windows).
   Measured by launching uvicorn from a base-only venv, waiting for `/health`,
   and summing `WorkingSet64` over the process tree.
-- **Peak RAM under seeded load (Docker, measured): 254–287 MB** — CI
-  `docker-build` job (runs 48950320770 / 48950634286 / 49007148115) boots the
+- **Peak RAM under seeded load (Docker, measured): 206–287 MB** — CI
+  `docker-build` job (runs 48950320770 / 48950634286 / 49007148115 /
+  49021755381) boots the
   image, runs migrations + `seed_demo.py --force` + uvicorn in-container, and
-  polls `docker stats` every 0.5s throughout: ~165–173 MB after seeding,
-  **254 MB, 275 MB, and 287 MB peaks** across the runs (packaging refactor
-  re-measured at 287 MB). The seed path
+  polls `docker stats` every 0.5s throughout: ~159–173 MB after seeding,
+  **254 MB, 275 MB, 287 MB peaks** on the full image and **206 MB peak** on
+  the slim image (run 49021755381). The seed path
   exercises reference upload, drifted batch + labels, recommendation, and
   report generation.
 
 **Does it fit a 512 MB free tier?** For the seeded-demo workload, **yes,
-measured**: peaks of 254–287 MB in Docker leave roughly half the tier free
-(the 1.53 GB image size is disk, not RAM). Honest caveat: much larger batches or
+measured**: peaks of 206–287 MB in Docker leave roughly half the tier free
+(the 1.23 GB slim image size is disk, not RAM). Honest caveat: much larger batches or
 heavier reports than the demo can exceed this — peak scales with frame size.
 The optional libraries are imported lazily, so idle RSS does not include
 river/evidently/lightgbm.
