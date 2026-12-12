@@ -11,19 +11,56 @@ export function setApiKey(key) {
 async function request(path, options = {}) {
   const headers = { ...(options.headers || {}) };
   const key = getApiKey();
-  if (key && options.method && options.method !== "GET") headers["X-API-Key"] = key;
+  if (key) headers["X-API-Key"] = key;
   const resp = await fetch(path, { ...options, headers });
   const text = await resp.text();
   let body = null;
   try { body = JSON.parse(text); } catch { body = text; }
   if (!resp.ok) {
-    const message = body?.error?.message || body?.detail || `Request failed (${resp.status})`;
+    let message = body?.error?.message || body?.detail || `Request failed (${resp.status})`;
+    if (resp.status === 401) {
+      message += " — this write needs an API key: enter it in the API key field at the top-right (or ask the deployment owner for the key). Reads stay open.";
+    }
     const err = new Error(message);
     err.status = resp.status;
     err.body = body;
     throw err;
   }
   return body;
+}
+
+async function downloadReport(reportId, { inline = false } = {}) {
+  const key = getApiKey();
+  const headers = {};
+  if (key) headers["X-API-Key"] = key;
+  const resp = await fetch(`/api/v1/reports/${reportId}/download${inline ? "?inline=1" : ""}`, { headers });
+  if (!resp.ok) {
+    let message = `Download failed (${resp.status})`;
+    try {
+      const body = await resp.json();
+      message = body?.error?.message || body?.detail || message;
+    } catch { /* non-JSON error body */ }
+    if (resp.status === 401) {
+      message += " — enter your API key in the field at the top-right; report downloads require it.";
+    }
+    const err = new Error(message);
+    err.status = resp.status;
+    throw err;
+  }
+  const blob = await resp.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  if (inline) {
+    a.target = "_blank";
+    a.rel = "noopener";
+  } else {
+    a.download = resp.headers.get("Content-Disposition")?.match(/filename="([^"]+)"/)?.[1] || `report-${reportId}`;
+  }
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
 function formData(fields) {
@@ -76,6 +113,7 @@ export const api = {
   simulate: (pid, payload) => api.postJson(`/api/v1/projects/${pid}/simulate`, payload),
   benchmarkResults: () => request("/api/v1/benchmarks/results"),
   listReports: (pid) => request(`/api/v1/projects/${pid}/reports?limit=100`),
+  downloadReport: (reportId, opts) => downloadReport(reportId, opts),
   createReport: (pid, driftRunId = null) =>
     api.postJson(`/api/v1/projects/${pid}/reports`, driftRunId ? { drift_run_id: driftRunId } : {}),
 };

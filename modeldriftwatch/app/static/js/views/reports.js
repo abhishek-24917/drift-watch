@@ -42,9 +42,15 @@ export async function renderReports(root, pid) {
           el("td", {}, r.drift_run_id ?? "—"),
           el("td", {}, new Date(r.created_at).toLocaleString()),
           el("td", {}, [
-            el("a", { href: `/api/v1/reports/${r.id}/download?inline=1`, target: "_blank", rel: "noopener" }, "View"),
+            el("button", {
+              type: "button", class: "btn secondary",
+              onclick: async () => { try { await api.downloadReport(r.id, { inline: true }); } catch (e) { toast(e.message, true); } },
+            }, "View"),
             " · ",
-            el("a", { href: `/api/v1/reports/${r.id}/download` }, "Download"),
+            el("button", {
+              type: "button", class: "btn secondary",
+              onclick: async () => { try { await api.downloadReport(r.id); } catch (e) { toast(e.message, true); } },
+            }, "Download"),
           ]),
         ])
       )),

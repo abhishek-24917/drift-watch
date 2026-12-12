@@ -141,3 +141,44 @@ def test_stream_pause_resume_stop(client: TestClient) -> None:
 
     status = client.get(f"/api/v1/projects/{pid}/stream/status").json()
     assert status["status"] == "stopped"
+
+
+def test_demo_simulation_rate_limited_without_key(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    from modeldriftwatch.app.api.stream import _DEMO_HITS
+
+    _DEMO_HITS.clear()
+    settings = Settings(
+        database_url=f"sqlite:///{tmp_path / 'demo.db'}",
+        storage_dir=tmp_path / "storage",
+        api_key="demo-test-key",
+        auth_disabled=False,
+        demo_simulation=True,
+        demo_simulation_rate_limit_per_hour=2,
+        allow_model_upload=False,
+    )
+    app = create_app(settings)
+    Base.metadata.create_all(app.state.engine)
+    with TestClient(app) as c:
+        pid = c.post(
+            "/api/v1/projects",
+            json={"name": "demo-proj", "task_type": "regression"},
+            headers={"X-API-Key": "demo-test-key"},
+        ).json()["id"]
+        payload = {"scenario": "stationary", "seed": 1, "n_rows": 200}
+        # Anonymous demo simulation: allowed up to the rate limit, then 429.
+        assert c.post(f"/api/v1/projects/{pid}/simulate", json=payload).status_code == 200
+        assert c.post(f"/api/v1/projects/{pid}/simulate", json=payload).status_code == 200
+        limited = c.post(f"/api/v1/projects/{pid}/simulate", json=payload)
+        assert limited.status_code == 429
+        # A valid key bypasses the demo limiter entirely.
+        keyed = c.post(
+            f"/api/v1/projects/{pid}/simulate",
+            json=payload,
+            headers={"X-API-Key": "demo-test-key"},
+        )
+        assert keyed.status_code == 200
+        # Non-simulator writes still require the key.
+        denied = c.post(f"/api/v1/projects/{pid}/batches", json={})
+        assert denied.status_code == 401
+    app.state.engine.dispose()
+    _DEMO_HITS.clear()
